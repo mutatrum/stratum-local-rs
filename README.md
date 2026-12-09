@@ -104,4 +104,4 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 ## License
 
-Dual-licensed under `BSD-2-Clause OR CC0-1.0`.
+Dual-licensed under `BSD-2-Clause OR CC0-1.0` ([LICENSE-BSD-2-Clause](LICENSE-BSD-2-Clause), [LICENSE-CC0](LICENSE-CC0)).
