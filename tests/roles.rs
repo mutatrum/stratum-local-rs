@@ -8,10 +8,10 @@ use stratum_local::{
     target_from_difficulty,
 };
 
-#[cfg(feature = "miner")]
+#[cfg(all(feature = "miner", feature = "sha2"))]
 use stratum_local::{MAX_TXOUT_LEN, MiningJob};
 
-#[cfg(feature = "miner")]
+#[cfg(all(feature = "miner", feature = "sha2"))]
 fn sample_witness_vout() -> [u8; 47] {
     let mut out = [0u8; 47];
     // 0-sat witness commitment OP_RETURN (38 bytes script: 6a 24 aa21a9ed + 32 zeros)
@@ -25,7 +25,7 @@ fn sample_witness_vout() -> [u8; 47] {
     out
 }
 
-#[cfg(feature = "miner")]
+#[cfg(all(feature = "miner", feature = "sha2"))]
 fn sample_job<'a>(prev_hash: &'a [u8; 32], template_vouts: &'a [u8]) -> MiningJob<'a> {
     MiningJob {
         job_id: 101,
@@ -84,7 +84,7 @@ fn target_math_and_nbits_conversion() {
     assert_eq!(clamped, DIFF1_TARGET_LE);
 }
 
-#[cfg(feature = "miner")]
+#[cfg(all(feature = "miner", feature = "sha2"))]
 mod miner_tests {
     use super::*;
     use stratum_local::{

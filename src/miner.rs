@@ -258,14 +258,13 @@ pub fn build_miner_extranonce(
     }
 }
 
-/// Validate an inbound [`MiningJob`], apply optional payout script and vanity
-/// graffiti within protocol budgets, and compute the candidate Merkle root and
-/// `coinbaseWeightNeed`.
+/// [`prepare_job_with`] using software [`sha2::Sha256`] for the Merkle root.
 ///
 /// # Errors
 ///
 /// Returns [`JobPrepError`] if the job violates Section 4.1 or Section 4.3
 /// invariants or if miner additions exceed the job's budgets.
+#[cfg(feature = "sha2")]
 pub fn prepare_job(
     job: &MiningJob<'_>,
     session_extranonce: &[u8],
@@ -275,8 +274,10 @@ pub fn prepare_job(
     prepare_job_with::<sha2::Sha256>(job, session_extranonce, payout_script, graffiti)
 }
 
-/// [`prepare_job`] with the SHA-256 implementation `D` for the Merkle root: any
-/// [`Digest`] with a 32-byte output, such as a hardware SHA accelerator's.
+/// Validate an inbound [`MiningJob`], apply optional payout script and vanity
+/// graffiti within protocol budgets, and compute the candidate Merkle root
+/// using `D` (any [`Digest`] with a 32-byte output, such as a hardware SHA
+/// accelerator) and `coinbaseWeightNeed`.
 ///
 /// # Errors
 ///
