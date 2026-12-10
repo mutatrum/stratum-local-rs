@@ -13,7 +13,8 @@ categories = ["no-std", "encoding", "network-programming"]
 [features]
 default = []
 std = []
-sha2 = ["dep:sha2"]
+digest = ["dep:digest"]
+sha2 = ["dep:sha2", "digest"]
 address = ["dep:bs58", "sha2"]
 miner = ["sha2"]
 proxy = []
@@ -25,6 +26,7 @@ defmt = ["dep:defmt"]
 [dependencies]
 bs58 = { version = "0.5", default-features = false, optional = true }
 defmt = { version = "1.2", optional = true }
+digest = { version = "0.11", default-features = false, optional = true }
 embedded-io-async = { version = "0.7", optional = true }
 sha2 = { version = "0.11", default-features = false, optional = true }
 tokio = { version = "1", default-features = false, features = ["io-util", "time"], optional = true }

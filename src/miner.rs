@@ -9,9 +9,11 @@
 
 use core::fmt;
 
+use digest::{Digest, consts::U32};
+
 use crate::coinbase::{
     CoinbaseParts, MAX_MINER_EXTRANONCE_LEN, MAX_SCRIPTSIG_LEN, MAX_TXOUT_LEN, MIN_SCRIPTSIG_LEN,
-    WITNESS_SCALE_FACTOR, build_txout, coinbase_weight_need, compute_merkle_root,
+    WITNESS_SCALE_FACTOR, build_txout, coinbase_weight_need, compute_merkle_root_with,
     validate_template_vouts, vout_compact_size_delta,
 };
 use crate::target::DIFF1_TARGET_LE;
@@ -270,6 +272,22 @@ pub fn prepare_job(
     payout_script: Option<&[u8]>,
     graffiti: &[u8],
 ) -> Result<PreparedJob, JobPrepError> {
+    prepare_job_with::<sha2::Sha256>(job, session_extranonce, payout_script, graffiti)
+}
+
+/// [`prepare_job`] with the SHA-256 implementation `D` for the Merkle root: any
+/// [`Digest`] with a 32-byte output, such as a hardware SHA accelerator's.
+///
+/// # Errors
+///
+/// Returns [`JobPrepError`] if the job violates Section 4.1 or Section 4.3
+/// invariants or if miner additions exceed the job's budgets.
+pub fn prepare_job_with<D: Digest<OutputSize = U32>>(
+    job: &MiningJob<'_>,
+    session_extranonce: &[u8],
+    payout_script: Option<&[u8]>,
+    graffiti: &[u8],
+) -> Result<PreparedJob, JobPrepError> {
     if job.nbits == 0 {
         return Err(JobPrepError::ZeroNbits);
     }
@@ -325,7 +343,7 @@ pub fn prepare_job(
         return Err(JobPrepError::WeightBudgetExceeded);
     }
 
-    let merkle = compute_merkle_root(&CoinbaseParts {
+    let merkle = compute_merkle_root_with::<D>(&CoinbaseParts {
         coinbase_version: job.coinbase_version,
         coinbase_sequence: job.coinbase_sequence,
         coinbase_lock_time: job.coinbase_lock_time,

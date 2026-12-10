@@ -721,6 +721,91 @@ fn vector_8_1_merkle_and_pow_hash() {
     );
 }
 
+/// A SHA-256 of the caller's own, as a hardware accelerator's is: here `sha2`'s, counting the
+/// bytes it is fed.
+#[cfg(feature = "sha2")]
+mod caller_sha256 {
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    use sha2::digest::{self, FixedOutput, HashMarker, Output, OutputSizeUser, Update};
+
+    /// Bytes hashed through [`CallerSha256`].
+    pub static FED: AtomicUsize = AtomicUsize::new(0);
+
+    #[derive(Default)]
+    pub struct CallerSha256(sha2::Sha256);
+
+    impl HashMarker for CallerSha256 {}
+
+    impl OutputSizeUser for CallerSha256 {
+        type OutputSize = digest::consts::U32;
+    }
+
+    impl Update for CallerSha256 {
+        fn update(&mut self, data: &[u8]) {
+            FED.fetch_add(data.len(), Ordering::Relaxed);
+            Update::update(&mut self.0, data);
+        }
+    }
+
+    impl FixedOutput for CallerSha256 {
+        fn finalize_into(self, out: &mut Output<Self>) {
+            FixedOutput::finalize_into(self.0, out);
+        }
+    }
+}
+
+#[cfg(feature = "sha2")]
+#[test]
+fn vector_8_1_with_the_callers_sha256() {
+    use caller_sha256::{CallerSha256, FED};
+    use core::sync::atomic::Ordering;
+    use stratum_local::{build_block_header, compute_merkle_root_with, header_hash_with};
+
+    let raw = hex_decode(TV3_MINING_JOB);
+    let StratumMessage::MiningJob(job) = decode_frame(&raw).expect("TV3 decodes") else {
+        panic!("expected MiningJob");
+    };
+
+    let result = compute_merkle_root_with::<CallerSha256>(&CoinbaseParts {
+        coinbase_version: job.coinbase_version,
+        coinbase_sequence: job.coinbase_sequence,
+        coinbase_lock_time: job.coinbase_lock_time,
+        script_sig_head: job.script_sig_head,
+        miner_extranonce: &[0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x02, 0x01],
+        template_graffiti: job.template_graffiti,
+        miner_graffiti: &[],
+        script_sig_tail: job.script_sig_tail,
+        miner_vout_count: 0,
+        miner_vouts: &[],
+        template_vout_count: job.template_vout_count,
+        template_vouts: job.template_vouts,
+        merkle_path: job.merkle_path,
+    });
+    // the coinbase streamed once, its first hash rehashed, then 64 bytes a branch, twice
+    let branches = job.merkle_path.len() / 32;
+    assert_eq!(
+        FED.load(Ordering::Relaxed),
+        result.legacy_tx_len + 32 + branches * (64 + 32)
+    );
+    assert_eq!(
+        result.merkle_root.as_slice(),
+        hex_decode("97f120af58e61316b0c35cabb85602319693e0d0d1bd8d4d6c903068884bda0d").as_slice()
+    );
+
+    let header = build_block_header(
+        0x2000_2000,
+        job.prev_hash,
+        &result.merkle_root,
+        1_700_000_010,
+        job.nbits,
+        0x1234_5678,
+    );
+    assert_eq!(
+        header_hash_with::<CallerSha256>(&header).as_slice(),
+        hex_decode("e769ea5d9145517d97eb0d2747babba246c67c3e13c1b3d60a10862d2bb588fb").as_slice()
+    );
+}
+
 #[cfg(feature = "sha2")]
 #[test]
 fn vector_8_2_merkle_and_pow_hash() {

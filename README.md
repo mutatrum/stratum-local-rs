@@ -29,9 +29,10 @@ Zero-allocation `#![no_std]` protocol library for **Stratum Local** ([BIP: Strat
 | :--- | :--- | :--- |
 | *(default)* | None | Wire codec, `coinbase` streaming & budget helpers, `target` math, `check_target`, `prefix_slicer`, network magic constants (`MAINNET_MAGIC`, `TESTNET4_MAGIC`, `TESTNET5_MAGIC`, `SIGNET_MAGIC`, `REGTEST_MAGIC`). |
 | `std` | `std` | Standard library support (implied by `server` and `tokio`). |
-| `sha2` | `sha2` (`no_std`) | `double_sha256`, `header_hash`, `compute_merkle_root`, `MerkleResult`. |
+| `digest` | `digest` (`no_std`) | `double_sha256_with`, `header_hash_with`, `compute_merkle_root_with`, `MerkleResult`: generic over the SHA-256 implementation, any `digest::Digest` with a 32-byte output (a hardware SHA accelerator's, for one). |
+| `sha2` | `sha2` (`no_std`), `digest` | `double_sha256`, `header_hash`, `compute_merkle_root` with `sha2::Sha256`. |
 | `address` | `bs58` (`no_std`), `sha2` | `decode_script_pubkey`, `AddressError`. |
-| `miner` | `sha2` (`no_std`) | `prepare_job`, `PreparedJob`, `TargetState`, `InFlightShares`, `build_miner_extranonce`. |
+| `miner` | `sha2` (`no_std`) | `prepare_job`, `prepare_job_with` (the SHA-256 implementation of its Merkle root chosen as above), `PreparedJob`, `TargetState`, `InFlightShares`, `build_miner_extranonce`. |
 | `proxy` | None (`no_std`) | `splice_mining_job`, `splice_submit_share`, `is_looped_job`, `JobSpliceParams`, `ShareSpliceBuffers`. |
 | `server` | `std`, `sha2` | `ExtranonceAllocator`, `Vardiff`, `DuplicateShareFilter`, `validate_share_protocol`. |
 | `embedded-io-async` | `embedded-io-async` | Cancellation-safe `FrameBuffer<N>` and `FrameError`. |

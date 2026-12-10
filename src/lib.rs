@@ -9,7 +9,10 @@
 //!
 //! Optional Cargo features:
 //! - `std`: enables standard library support (required by `server` and `tokio`)
-//! - `sha2`: `compute_merkle_root`, `header_hash`, `double_sha256`
+//! - `digest`: `compute_merkle_root_with`, `header_hash_with`, `double_sha256_with`, generic
+//!   over the SHA-256 implementation (any `digest::Digest` with a 32-byte output, such as a
+//!   hardware SHA accelerator's)
+//! - `sha2`: `compute_merkle_root`, `header_hash`, `double_sha256` (`sha2::Sha256`; implies `digest`)
 //! - `address`: zero-allocation Bitcoin address to `scriptPubKey` decoding
 //! - `miner`: `#![no_std]` miner job preparation, `SubmitShare` assembly, and `InFlightShares`
 //! - `proxy`: `#![no_std]` Section 6.2 intermediary job/share splicing and loop detection
@@ -61,8 +64,12 @@ pub const REGTEST_MAGIC: u32 = 0xDAB5_BFFA;
 
 #[cfg(feature = "address")]
 pub use crate::address::{AddressError, decode_script_pubkey};
+#[cfg(feature = "digest")]
+pub use crate::coinbase::{
+    MerkleResult, compute_merkle_root_with, double_sha256_with, header_hash_with,
+};
 #[cfg(feature = "sha2")]
-pub use crate::coinbase::{MerkleResult, compute_merkle_root, double_sha256, header_hash};
+pub use crate::coinbase::{compute_merkle_root, double_sha256, header_hash};
 pub use crate::coinbase::{
     CoinbaseParts, MAX_COINBASE_WEIGHT_NEED, MAX_MINER_EXTRANONCE_LEN, MAX_SCRIPT_PUBKEY_LEN,
     MAX_SCRIPTSIG_LEN, MAX_TXOUT_LEN, MIN_SCRIPTSIG_LEN, TxOutIter, WITNESS_RESERVED_WEIGHT,
@@ -73,7 +80,7 @@ pub use crate::coinbase::{
 #[cfg(feature = "miner")]
 pub use crate::miner::{
     DEFAULT_MAX_IN_FLIGHT_SHARES, InFlightShares, JobPrepError, PreparedJob, TargetState,
-    build_miner_extranonce, prepare_job,
+    build_miner_extranonce, prepare_job, prepare_job_with,
 };
 pub use crate::prefix_slicer::{
     MAX_PREFIX_LEN, MAX_SLOT_ID, TIER0_LIMIT, TIER1_LIMIT, TIER2_LIMIT, decode_slot, encode_slot,

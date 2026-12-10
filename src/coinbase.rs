@@ -5,8 +5,10 @@
 //! derivation per Sections 3.1, 3.4, 3.5, and 4.3 of the Stratum Local
 //! specification.
 
+#[cfg(feature = "digest")]
+use digest::{Digest, consts::U32};
 #[cfg(feature = "sha2")]
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 
 /// Maximum `scriptPubKey` length produced by standard Bitcoin payout addresses
 /// (witness v0..=16 with a 40-byte program is 42 bytes).
@@ -372,8 +374,16 @@ pub const fn check_target(hash: &[u8; 32], target: &[u8; 32]) -> bool {
 #[cfg(feature = "sha2")]
 #[must_use]
 pub fn double_sha256(data: &[u8]) -> [u8; 32] {
-    let first = Sha256::digest(data);
-    Sha256::digest(first).into()
+    double_sha256_with::<Sha256>(data)
+}
+
+/// Compute `SHA256(SHA256(data))` with the SHA-256 implementation `D`: any
+/// [`Digest`] with a 32-byte output, such as a hardware SHA accelerator's.
+#[cfg(feature = "digest")]
+#[must_use]
+pub fn double_sha256_with<D: Digest<OutputSize = U32>>(data: &[u8]) -> [u8; 32] {
+    let first = D::digest(data);
+    D::digest(first).into()
 }
 
 /// Compute the 32-byte `PoW` digest `SHA256d(header)` in internal little-endian
@@ -381,11 +391,18 @@ pub fn double_sha256(data: &[u8]) -> [u8; 32] {
 #[cfg(feature = "sha2")]
 #[must_use]
 pub fn header_hash(header: &[u8; 80]) -> [u8; 32] {
-    double_sha256(header)
+    header_hash_with::<Sha256>(header)
 }
 
-/// Output of [`compute_merkle_root`].
-#[cfg(feature = "sha2")]
+/// [`header_hash`] with the SHA-256 implementation `D` (see [`double_sha256_with`]).
+#[cfg(feature = "digest")]
+#[must_use]
+pub fn header_hash_with<D: Digest<OutputSize = U32>>(header: &[u8; 80]) -> [u8; 32] {
+    double_sha256_with::<D>(header)
+}
+
+/// Output of [`compute_merkle_root_with`].
+#[cfg(feature = "digest")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MerkleResult {
     /// Leaf 0 coinbase `txid` (`SHA256d(legacyCoinbaseTx)`).
@@ -403,18 +420,30 @@ pub struct MerkleResult {
 #[cfg(feature = "sha2")]
 #[must_use]
 pub fn compute_merkle_root(parts: &CoinbaseParts<'_>) -> MerkleResult {
-    let mut hasher = Sha256::new();
+    compute_merkle_root_with::<Sha256>(parts)
+}
+
+/// [`compute_merkle_root`] with the SHA-256 implementation `D`: any [`Digest`]
+/// with a 32-byte output, such as a hardware SHA accelerator's.
+///
+/// `merkle_path.len()` must be a multiple of 32.
+#[cfg(feature = "digest")]
+#[must_use]
+pub fn compute_merkle_root_with<D: Digest<OutputSize = U32>>(
+    parts: &CoinbaseParts<'_>,
+) -> MerkleResult {
+    let mut hasher = D::new();
     let legacy_tx_len = stream_legacy_coinbase(parts, |chunk| hasher.update(chunk));
 
     let first = hasher.finalize();
-    let coinbase_txid: [u8; 32] = Sha256::digest(first).into();
+    let coinbase_txid: [u8; 32] = D::digest(first).into();
 
     let mut node = coinbase_txid;
     let mut concat = [0u8; 64];
     for branch in parts.merkle_path.chunks_exact(32) {
         concat[..32].copy_from_slice(&node);
         concat[32..].copy_from_slice(branch);
-        node = double_sha256(&concat);
+        node = double_sha256_with::<D>(&concat);
     }
 
     MerkleResult {
