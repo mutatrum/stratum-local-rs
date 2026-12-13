@@ -278,6 +278,52 @@ pub struct CoinbaseParts<'a> {
     pub merkle_path: &'a [u8],
 }
 
+impl CoinbaseParts<'_> {
+    /// Total byte length of the assembled coinbase `scriptSig`.
+    #[must_use]
+    pub const fn script_sig_len(&self) -> usize {
+        self.script_sig_head.len()
+            + self.miner_extranonce.len()
+            + self.template_graffiti.len()
+            + self.miner_graffiti.len()
+            + self.script_sig_tail.len()
+    }
+
+    /// Exact serialized byte length of the candidate legacy coinbase transaction,
+    /// computed without hashing or materializing the transaction.
+    ///
+    /// Matches the byte count returned by [`stream_legacy_coinbase`].
+    #[must_use]
+    pub fn legacy_tx_len(&self) -> Option<usize> {
+        // Fixed legacy coinbase framing:
+        // nVersion (4) + vin_count (1) + prevout (36) + nSequence (4) + nLockTime (4) = 49 bytes.
+        const FIXED_OVERHEAD: usize = 49;
+
+        let ss_len = self
+            .script_sig_head
+            .len()
+            .checked_add(self.miner_extranonce.len())?
+            .checked_add(self.template_graffiti.len())?
+            .checked_add(self.miner_graffiti.len())?
+            .checked_add(self.script_sig_tail.len())?;
+        let total_vout_count = u64::from(self.miner_vout_count) + u64::from(self.template_vout_count);
+
+        FIXED_OVERHEAD
+            .checked_add(compact_size_len(ss_len as u64))?
+            .checked_add(ss_len)?
+            .checked_add(compact_size_len(total_vout_count))?
+            .checked_add(self.miner_vouts.len())?
+            .checked_add(self.template_vouts.len())
+    }
+
+    /// Extended BIP 141 coinbase weight (`legacy_tx_len * 4 + 36` WU) without
+    /// hashing the coinbase transaction.
+    #[must_use]
+    pub fn weight_need(&self) -> Option<u32> {
+        self.legacy_tx_len().and_then(coinbase_weight_need)
+    }
+}
+
 /// Stream the exact candidate legacy coinbase transaction bytes into `sink`
 /// without materializing the transaction in a buffer, returning the total
 /// serialized byte length (`legacy_tx_len`).
@@ -450,5 +496,39 @@ pub fn compute_merkle_root_with<D: Digest<OutputSize = U32>>(
         coinbase_txid,
         merkle_root: node,
         legacy_tx_len,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_tx_len_and_weight_need_match_stream_legacy_coinbase() {
+        let miner_vouts = [0xAAu8; 34];
+        let template_vouts = [0xBBu8; 47];
+
+        for (miner_count, template_count) in [(0u16, 1u16), (1, 1), (2, 251), (1, 253)] {
+            let parts = CoinbaseParts {
+                coinbase_version: 2,
+                coinbase_sequence: 0xFFFF_FFFF,
+                coinbase_lock_time: 0,
+                script_sig_head: &[0x03, 0x20, 0xa1, 0x07],
+                miner_extranonce: &[1, 2, 3, 4, 5, 6, 7, 8],
+                template_graffiti: b"/pool/",
+                miner_graffiti: b"/mujina/",
+                script_sig_tail: &[0x00],
+                miner_vout_count: miner_count,
+                miner_vouts: if miner_count > 0 { &miner_vouts } else { &[] },
+                template_vout_count: template_count,
+                template_vouts: &template_vouts,
+                merkle_path: &[],
+            };
+
+            let streamed_len = stream_legacy_coinbase(&parts, |_| {});
+            assert_eq!(parts.script_sig_len(), 4 + 8 + 6 + 8 + 1);
+            assert_eq!(parts.legacy_tx_len(), Some(streamed_len));
+            assert_eq!(parts.weight_need(), coinbase_weight_need(streamed_len));
+        }
     }
 }
