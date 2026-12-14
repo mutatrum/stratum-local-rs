@@ -484,8 +484,8 @@ mod end_to_end_proxy_and_server_tests {
 #[cfg(feature = "tokio")]
 mod tokio_tests {
     use stratum_local::{
-        MAX_FRAME_SIZE, RegisterRequest, StratumMessage, decode_payload, encode_frame, read_frame,
-        write_frame,
+        MAX_FRAME_SIZE, RegisterRequest, StratumMessage, TokioFrameReader, decode_payload,
+        encode_frame, write_frame,
     };
 
     #[tokio::test]
@@ -502,12 +502,61 @@ mod tokio_tests {
         write_frame(&mut client, &wire[..len]).await.expect("write");
         drop(client);
 
-        let mut rx = Vec::new();
-        assert!(read_frame(&mut server, &mut rx, MAX_FRAME_SIZE).await.expect("read"));
-        let decoded = decode_payload(&rx).expect("decode");
+        let mut reader = TokioFrameReader::new(MAX_FRAME_SIZE);
+        let rx = reader
+            .read_frame(&mut server)
+            .await
+            .expect("read")
+            .expect("frame");
+        let decoded = decode_payload(rx).expect("decode");
         assert_eq!(decoded, msg);
 
-        // Clean EOF returns Ok(false)
-        assert!(!read_frame(&mut server, &mut rx, MAX_FRAME_SIZE).await.expect("eof"));
+        // Clean EOF returns Ok(None)
+        assert!(reader.read_frame(&mut server).await.expect("eof").is_none());
+    }
+
+    #[tokio::test]
+    async fn tokio_frame_reader_is_cancellation_safe() {
+        use stratum_local::{TokioFrameReader, decode_frame};
+        use tokio::io::AsyncWriteExt as _;
+
+        let (mut client, mut server) = tokio::io::duplex(1024);
+        let msg = StratumMessage::RegisterRequest(RegisterRequest {
+            user_identity: "rig02",
+            user_agent: "mujina/0.1",
+            nominal_hash_rate: 500_000_000_000,
+        });
+        let mut wire = [0u8; 256];
+        let len = encode_frame(&msg, &mut wire).expect("encode");
+
+        let mut reader = TokioFrameReader::new(MAX_FRAME_SIZE);
+
+        // Write 3 bytes of the 8-byte header, then cancel mid-header via select!.
+        client.write_all(&wire[..3]).await.expect("write hdr part 1");
+        tokio::select! {
+            _ = reader.read_frame(&mut server) => panic!("should not complete with 3 bytes"),
+            () = tokio::time::sleep(std::time::Duration::from_millis(15)) => {}
+        }
+
+        // Write rest of header + 8 bytes of body, then cancel mid-body.
+        client.write_all(&wire[3..16]).await.expect("write hdr+body part");
+        tokio::select! {
+            _ = reader.read_frame(&mut server) => panic!("should not complete with 16 bytes"),
+            () = tokio::time::sleep(std::time::Duration::from_millis(15)) => {}
+        }
+
+        // Write the rest of the frame and verify exact decode.
+        client.write_all(&wire[16..len]).await.expect("write rest");
+        drop(client);
+
+        let frame = reader
+            .read_frame(&mut server)
+            .await
+            .expect("read")
+            .expect("some frame");
+        assert_eq!(decode_frame(frame).expect("decode"), msg);
+
+        // Clean EOF returns Ok(None).
+        assert!(reader.read_frame(&mut server).await.expect("eof").is_none());
     }
 }

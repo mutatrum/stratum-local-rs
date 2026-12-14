@@ -108,7 +108,7 @@ pub use crate::target::{
 pub use crate::wire::{FrameBuffer, FrameError};
 #[cfg(feature = "tokio")]
 pub use crate::wire::{
-    decode_frame_io, encode_frame_vec, read_frame, write_frame, write_frame_timeout,
+    TokioFrameReader, decode_frame_io, encode_frame_vec, write_frame, write_frame_timeout,
 };
 pub use crate::wire::{
     DISC_MINING_JOB, DISC_REGISTER_REQUEST, DISC_REGISTER_RESPONSE, DISC_SET_TARGET,

@@ -19,46 +19,6 @@ use crate::wire::{
 /// Initial heap buffer capacity for [`encode_frame_vec`].
 const INITIAL_ENCODE_CAP: usize = 2048;
 
-/// Read one self-framing single-segment Cap'n Proto frame (starting with the
-/// 8-byte Word 0 stream header) from `reader` into `buf`.
-///
-/// Returns `Ok(false)` on a clean EOF before any header bytes are read,
-/// `Ok(true)` when a complete frame was read into `buf`, or an `io::Error`
-/// on transport failure, mid-frame EOF, or invalid stream header.
-///
-/// # Errors
-///
-/// Returns `io::ErrorKind::InvalidData` if the 8-byte Word 0 header fails
-/// [`parse_frame_len`] or exceeds `max_frame_size`, or propagates underlying
-/// `AsyncRead` errors.
-pub async fn read_frame<R: AsyncRead + Unpin>(
-    reader: &mut R,
-    buf: &mut Vec<u8>,
-    max_frame_size: usize,
-) -> io::Result<bool> {
-    let mut hdr = [0u8; 8];
-    let first = reader.read(&mut hdr[..1]).await?;
-    if first == 0 {
-        return Ok(false);
-    }
-    reader.read_exact(&mut hdr[1..]).await?;
-
-    let cap = max_frame_size.min(MAX_FRAME_SIZE);
-    let total_len = parse_frame_len(&hdr, cap).map_err(|_| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            "stratum-local: invalid Cap'n Proto stream header",
-        )
-    })?;
-
-    buf.resize(total_len, 0);
-    buf[..8].copy_from_slice(&hdr);
-    if total_len > 8 {
-        reader.read_exact(&mut buf[8..]).await?;
-    }
-    Ok(true)
-}
-
 /// Write a complete encoded Cap'n Proto frame (as produced by
 /// [`crate::encode_frame`]) to `writer` and flush.
 ///
@@ -128,4 +88,110 @@ pub fn decode_frame_io(frame: &[u8]) -> io::Result<StratumMessage<'_>> {
             std::format!("stratum-local: wire decode error: {err:?}"),
         )
     })
+}
+
+/// Cancellation-safe async frame reader for `tokio::io::AsyncRead` transports.
+///
+/// Stores partial header and body progress inside `self`, so
+/// [`TokioFrameReader::read_frame`] may be safely used directly inside
+/// `tokio::select!` without spawning a separate reader task or risking
+/// mid-frame byte loss on cancellation.
+#[derive(Debug)]
+pub struct TokioFrameReader {
+    buf: Vec<u8>,
+    filled: usize,
+    expected_len: Option<usize>,
+    max_frame_size: usize,
+}
+
+impl TokioFrameReader {
+    /// Create a new reader capped at `max_frame_size` (clamped to [`MAX_FRAME_SIZE`]).
+    #[must_use]
+    pub fn new(max_frame_size: usize) -> Self {
+        Self {
+            buf: std::vec![0u8; 8],
+            filled: 0,
+            expected_len: None,
+            max_frame_size: max_frame_size.min(MAX_FRAME_SIZE),
+        }
+    }
+
+    /// Clear any buffered partial frame state (e.g. after reconnecting).
+    pub fn reset(&mut self) {
+        self.filled = 0;
+        self.expected_len = None;
+    }
+
+    /// Read the next complete self-framed Cap'n Proto message from `reader`.
+    ///
+    /// Returns `Ok(None)` on a clean EOF before any header bytes are read, or
+    /// `Ok(Some(frame))` borrowing the complete frame bytes until the next call.
+    ///
+    /// # Cancellation Safety
+    ///
+    /// This method is cancellation-safe: dropping the returned future mid-header
+    /// or mid-body preserves all bytes already read inside `self`, and the next
+    /// call resumes from the exact offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns `io::ErrorKind::UnexpectedEof` on mid-frame EOF,
+    /// `io::ErrorKind::InvalidData` on an invalid or oversized Word 0 stream
+    /// header, or propagates underlying `AsyncRead` errors.
+    pub async fn read_frame<R: AsyncRead + Unpin>(
+        &mut self,
+        reader: &mut R,
+    ) -> io::Result<Option<&[u8]>> {
+        loop {
+            if let Some(total_len) = self.expected_len {
+                if self.filled == total_len {
+                    self.filled = 0;
+                    self.expected_len = None;
+                    return Ok(Some(&self.buf[..total_len]));
+                }
+                let n = reader.read(&mut self.buf[self.filled..total_len]).await?;
+                if n == 0 {
+                    self.reset();
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "stratum-local: unexpected EOF in frame body",
+                    ));
+                }
+                self.filled += n;
+            } else {
+                if self.buf.len() < 8 {
+                    self.buf.resize(8, 0);
+                }
+                if self.filled < 8 {
+                    let n = reader.read(&mut self.buf[self.filled..8]).await?;
+                    if n == 0 {
+                        if self.filled == 0 {
+                            return Ok(None);
+                        }
+                        self.reset();
+                        return Err(io::Error::new(
+                            io::ErrorKind::UnexpectedEof,
+                            "stratum-local: unexpected EOF in frame header",
+                        ));
+                    }
+                    self.filled += n;
+                }
+                if self.filled == 8 {
+                    let mut hdr = [0u8; 8];
+                    hdr.copy_from_slice(&self.buf[..8]);
+                    let Ok(total_len) = parse_frame_len(&hdr, self.max_frame_size) else {
+                        self.reset();
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "stratum-local: invalid Cap'n Proto stream header",
+                        ));
+                    };
+                    if self.buf.len() < total_len {
+                        self.buf.resize(total_len, 0);
+                    }
+                    self.expected_len = Some(total_len);
+                }
+            }
+        }
+    }
 }

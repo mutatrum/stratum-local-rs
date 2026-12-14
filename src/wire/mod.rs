@@ -14,7 +14,9 @@ pub use capnp::{MAX_FRAME_SIZE, WORD_BYTES};
 #[cfg(feature = "embedded-io-async")]
 pub use frame_buffer::{FrameBuffer, FrameError};
 #[cfg(feature = "tokio")]
-pub use tokio_io::{decode_frame_io, encode_frame_vec, read_frame, write_frame, write_frame_timeout};
+pub use tokio_io::{
+    TokioFrameReader, decode_frame_io, encode_frame_vec, write_frame, write_frame_timeout,
+};
 pub use messages::{
     DISC_MINING_JOB, DISC_REGISTER_REQUEST, DISC_REGISTER_RESPONSE, DISC_SET_TARGET,
     DISC_SHARE_RESPONSE, DISC_SUBMIT_SHARE, DecodeError, EncodeError, MAX_MERKLE_PATH_LEN,
