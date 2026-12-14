@@ -36,7 +36,7 @@ Zero-allocation `#![no_std]` protocol library for **Stratum Local** ([BIP: Strat
 | `proxy` | None (`no_std`) | `splice_mining_job`, `splice_submit_share`, `is_looped_job`, `JobSpliceParams`, `ShareSpliceBuffers`. |
 | `server` | `std`, `sha2` | `ExtranonceAllocator`, `Vardiff`, `DuplicateShareFilter`, `validate_share_protocol`. |
 | `embedded-io-async` | `embedded-io-async` | Cancellation-safe `FrameBuffer<N>` and `FrameError`. |
-| `tokio` | `std`, `tokio` | Async `read_frame` / `write_frame` over `tokio::io`. |
+| `tokio` | `std`, `tokio` | Cancellation-safe `TokioFrameReader` and async `write_frame` over `tokio::io`. |
 | `defmt` | `defmt` | `defmt::Format` derives on status and error enums. |
 
 ## Usage
