@@ -1,5 +1,8 @@
 # `stratum-local` Rust Crate
 
+[![crates.io](https://img.shields.io/crates/v/stratum-local.svg)](https://crates.io/crates/stratum-local)
+[![docs.rs](https://docs.rs/stratum-local/badge.svg)](https://docs.rs/stratum-local)
+
 Zero-allocation `#![no_std]` protocol library for **Stratum Local** ([BIP: Stratum Local](https://git.mutatrum.com/mutatrum/stratum-local/src/branch/main/spec/bip-stratum-local.md)), targeting embedded mining firmware (ESP32, ARM Cortex-M, bare-metal ASIC control boards) as well as host-side Rust nodes, intermediaries, and tools.
 
 - `#![no_std]` with zero heap allocation (`alloc` is not required).
@@ -14,7 +17,7 @@ Zero-allocation `#![no_std]` protocol library for **Stratum Local** ([BIP: Strat
 | `wire::capnp` | Minimal bounds-checked single-segment unpacked Cap'n Proto reader and writer. |
 | `wire::messages` | Typed `StratumMessage` codec (`RegisterRequest`, `RegisterResponse`, `MiningJob`, `SubmitShare`, `ShareResponse`, `SetTarget`), `parse_frame_len`, `decode_frame`, `encode_frame`, and Appendix B.1 / Section 1.1 validation. |
 | `wire::frame_buffer` | Cancellation-safe static `FrameBuffer<N>` for `embedded-io-async` streams (behind the `embedded-io-async` feature). |
-| `wire::tokio_io` | Async `read_frame` / `write_frame` helpers for `tokio::io` streams (behind the `tokio` feature). |
+| `wire::tokio_io` | Cancellation-safe `TokioFrameReader` and async `write_frame` helpers for `tokio::io` streams (behind the `tokio` feature). |
 | `coinbase` | Streaming legacy coinbase serialization (`stream_legacy_coinbase`), `CompactSize` helpers, `TxOut` builder and `templateVouts` validator, BIP 141 `coinbaseWeightNeed` calculation, 80-byte block header assembly, little-endian PoW `check_target`, and optional `SHA256d` Merkle root folding (`sha2` feature). |
 | `target` | Zero-allocation 256-bit LE target math (`DIFF1_TARGET_LE`, `cmp_u256_le`, `min_target_le`, `max_target_le`, `nbits_to_target_le`, `target_from_difficulty`). |
 | `prefix_slicer` | Section 4.2 self-describing High-Bit extranonce prefix encoding and decoding (`encode_slot`, `decode_slot`, `prefix_len`, `is_valid_prefix`). |
@@ -45,7 +48,7 @@ Add the crate to `Cargo.toml` (enabling only the features you need):
 
 ```toml
 [dependencies]
-stratum-local = { git = "https://git.mutatrum.com/mutatrum/stratum-local-rs", features = ["miner", "address", "embedded-io-async"] }
+stratum-local = { version = "0.4", features = ["miner", "address", "embedded-io-async"] }
 ```
 
 ### Decoding a Frame & Streaming a Candidate Coinbase
