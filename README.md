@@ -19,7 +19,7 @@ Zero-allocation `#![no_std]` protocol library for **Stratum Local** ([BIP: Strat
 | `target` | Zero-allocation 256-bit LE target math (`DIFF1_TARGET_LE`, `cmp_u256_le`, `min_target_le`, `max_target_le`, `nbits_to_target_le`, `target_from_difficulty`). |
 | `prefix_slicer` | Section 4.2 self-describing High-Bit extranonce prefix encoding and decoding (`encode_slot`, `decode_slot`, `prefix_len`, `is_valid_prefix`). |
 | `address` | Zero-allocation Bitcoin address to `scriptPubKey` decoder supporting Base58Check (P2PKH, P2SH) and Bech32/Bech32m (P2WPKH, P2WSH, P2TR, and witness v2..=16) for mainnet, testnet/signet, and regtest (behind the `address` feature). |
-| `miner` | `#![no_std]` zero-allocation miner helpers: `prepare_job`, `PreparedJob::build_submit_share`, `TargetState`, and `InFlightShares<N, M>` (behind the `miner` feature). |
+| `miner` | `#![no_std]` zero-allocation miner helpers: `validate_job_additions`, `prepare_job`, `PreparedJob::build_submit_share`, `TargetState`, and `InFlightShares<N, M>` (behind the `miner` feature). |
 | `proxy` | `#![no_std]` zero-allocation Section 6.2 intermediary splicing (`splice_mining_job`, `splice_submit_share`) and topology loop detection (`is_looped_job`) (behind the `proxy` feature). |
 | `server` | Node and intermediary downstream components: `ExtranonceAllocator` (with quarantine), `Vardiff` (with `targetId` retention and intermediary upstream ceiling clamp), `DuplicateShareFilter`, and `validate_share_protocol` (behind the `server` feature). |
 
@@ -32,7 +32,7 @@ Zero-allocation `#![no_std]` protocol library for **Stratum Local** ([BIP: Strat
 | `digest` | `digest` (`no_std`) | `double_sha256_with`, `header_hash_with`, `compute_merkle_root_with`, `MerkleResult`: generic over the SHA-256 implementation, any `digest::Digest` with a 32-byte output (a hardware SHA accelerator's, for one). |
 | `sha2` | `sha2` (`no_std`), `digest` | `double_sha256`, `header_hash`, `compute_merkle_root` with `sha2::Sha256`. |
 | `address` | `bs58` (`no_std`), `sha2` | `decode_script_pubkey`, `AddressError`. |
-| `miner` | `digest` (`no_std`) | `prepare_job_with`, `PreparedJob`, `TargetState`, `InFlightShares`, `build_miner_extranonce` (and `prepare_job` when `sha2` is also enabled). |
+| `miner` | None (`no_std`) | `validate_job_additions`, `ValidatedJobAdditions`, `PreparedJob`, `TargetState`, `InFlightShares`, `build_miner_extranonce` (plus `prepare_job_with` when `digest` is enabled, and `prepare_job` when `sha2` is enabled). |
 | `proxy` | None (`no_std`) | `splice_mining_job`, `splice_submit_share`, `is_looped_job`, `JobSpliceParams`, `ShareSpliceBuffers`. |
 | `server` | `std`, `sha2` | `ExtranonceAllocator`, `Vardiff`, `DuplicateShareFilter`, `validate_share_protocol`. |
 | `embedded-io-async` | `embedded-io-async` | Cancellation-safe `FrameBuffer<N>` and `FrameError`. |

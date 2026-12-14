@@ -80,8 +80,10 @@ pub use crate::coinbase::{
 #[cfg(feature = "miner")]
 pub use crate::miner::{
     DEFAULT_MAX_IN_FLIGHT_SHARES, InFlightShares, JobPrepError, PreparedJob, TargetState,
-    build_miner_extranonce, prepare_job_with,
+    ValidatedJobAdditions, build_miner_extranonce, validate_job_additions,
 };
+#[cfg(all(feature = "miner", feature = "digest"))]
+pub use crate::miner::prepare_job_with;
 #[cfg(all(feature = "miner", feature = "sha2"))]
 pub use crate::miner::prepare_job;
 pub use crate::prefix_slicer::{

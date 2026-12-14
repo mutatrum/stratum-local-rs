@@ -183,6 +183,63 @@ mod miner_tests {
         assert_eq!(inflight.take(10, s1), None);
         assert_eq!(inflight.len(), 1);
     }
+
+    #[test]
+    fn validate_job_additions_rolling_and_multi_vout() {
+        use stratum_local::{build_txout, validate_job_additions};
+
+        let prev = [0x33u8; 32];
+        let vouts = sample_witness_vout();
+        let job = sample_job(&prev, &vouts);
+
+        // Two miner payout outputs summing to unallocated_sats.
+        let mut miner_vouts = Vec::new();
+        let mut buf = [0u8; MAX_TXOUT_LEN];
+        let spk = [0x00u8, 0x14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+        let n1 = build_txout(100_000_000, &spk, &mut buf).expect("txout 1");
+        miner_vouts.extend_from_slice(&buf[..n1]);
+        let n2 = build_txout(job.unallocated_sats - 100_000_000, &spk, &mut buf).expect("txout 2");
+        miner_vouts.extend_from_slice(&buf[..n2]);
+
+        // Open Mode: 4-byte rolling en2 + graffiti + 2 miner outputs.
+        let open = validate_job_additions(&job, &[1, 2, 3, 4], 4, &miner_vouts, 2, b"/mujina/")
+            .expect("open mode rolling job");
+        assert_eq!(open.en2_len, 4);
+        assert_eq!(open.miner_extranonce_len, 8);
+        assert_eq!(open.miner_graffiti_len, 8);
+        assert_eq!(open.total_vout_count, 3);
+        assert!(open.coinbase_weight_need > 0);
+
+        // Closed Mode with en2 == 0 is accepted.
+        let mut closed = job;
+        closed.script_sig_len =
+            u8::try_from(closed.script_sig_head.len() + closed.template_graffiti.len() + 4)
+                .expect("fits u8");
+        let closed_res =
+            validate_job_additions(&closed, &[1, 2, 3, 4], 4, &miner_vouts, 2, b"/mujina/")
+                .expect("closed mode en2 == 0");
+        assert_eq!(closed_res.en2_len, 0);
+        assert_eq!(closed_res.miner_extranonce_len, 4);
+        assert_eq!(closed_res.miner_graffiti_len, 0);
+
+        // Tight coinbase_weight_budget clamps rolling en2 instead of failing or stripping graffiti.
+        let mut tight = job;
+        // Budget allows en1(4) + en2(2) + graffiti(8) + miner_vouts(62) = 76 bytes = 304 WU.
+        tight.coinbase_weight_budget = u32::try_from((4 + 2 + 8 + miner_vouts.len()) * 4).expect("u32");
+        let clamped = validate_job_additions(&tight, &[1, 2, 3, 4], 4, &miner_vouts, 2, b"/mujina/")
+            .expect("tight weight clamps en2");
+        assert_eq!(clamped.en2_len, 2);
+        assert_eq!(clamped.miner_graffiti_len, 8);
+
+        // Miner payouts exceeding unallocated_sats are rejected.
+        let mut over = Vec::new();
+        let n_over = build_txout(job.unallocated_sats + 1, &spk, &mut buf).expect("over txout");
+        over.extend_from_slice(&buf[..n_over]);
+        assert_eq!(
+            validate_job_additions(&job, &[1, 2, 3, 4], 4, &over, 1, b""),
+            Err(JobPrepError::RewardBalanceMismatch)
+        );
+    }
 }
 
 #[cfg(all(feature = "miner", feature = "proxy", feature = "server"))]
