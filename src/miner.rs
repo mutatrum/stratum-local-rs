@@ -36,7 +36,7 @@ pub enum JobPrepError {
     ZeroNbits,
     /// `MiningJob.template_vouts` failed structural validation or overflowed satoshis.
     MalformedTemplateVouts,
-    /// `unallocated_sats + sum(template_vouts) != total_sats`.
+    /// `unallocated_sats + sum(template_vouts) > total_sats` or `sum(miner_vouts) > unallocated_sats`.
     RewardBalanceMismatch,
     /// `scriptSig` length bounds could not be satisfied (Open or Closed Mode).
     ScriptSigBounds,
@@ -292,7 +292,7 @@ pub struct ValidatedJobAdditions {
 ///
 /// Enforces all Section 4.1 and Section 4.3 invariants: non-zero `nbits`,
 /// canonical `templateVouts` and `minerVouts`, reward balance
-/// (`unallocatedSats + sum(templateVouts) == totalSats` and
+/// (`unallocatedSats + sum(templateVouts) <= totalSats` and
 /// `sum(minerVouts) <= unallocatedSats`), non-zero total output count,
 /// Open/Closed Mode `scriptSig` bounds (including Closed Mode `en2 == 0`),
 /// `coinbaseWeightBudget`, and `MAX_COINBASE_WEIGHT_NEED`.
@@ -321,7 +321,7 @@ pub fn validate_job_additions(
     let sum_ok = job
         .unallocated_sats
         .checked_add(template_sats)
-        .is_some_and(|sum| sum == job.total_sats);
+        .is_some_and(|sum| sum <= job.total_sats);
     if !sum_ok {
         return Err(JobPrepError::RewardBalanceMismatch);
     }

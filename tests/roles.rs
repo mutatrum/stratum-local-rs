@@ -149,13 +149,30 @@ mod miner_tests {
             Err(JobPrepError::ZeroNbits)
         );
 
-        // Reward mismatch rejected
+        // Reward under-allocation (<= total_sats) is allowed by consensus/spec.
+        let mut burned = job;
+        burned.unallocated_sats = burned.total_sats - 1;
+        assert!(prepare_job(&burned, &[0x01], None, &[]).is_ok());
+
+        // Reward overflow (> total_sats) rejected.
         let mut bad = job;
-        bad.unallocated_sats = bad.total_sats - 1;
+        bad.unallocated_sats = bad.total_sats + 1;
         assert_eq!(
             prepare_job(&bad, &[0x01], None, &[]),
             Err(JobPrepError::RewardBalanceMismatch)
         );
+
+        // Pre-SegWit Open Mode (template_vout_count == 0): requires miner output.
+        let mut pre_segwit = sample_job(&prev, &[]);
+        pre_segwit.template_vout_count = 0;
+        assert_eq!(
+            prepare_job(&pre_segwit, &[0x01], None, &[]),
+            Err(JobPrepError::MalformedTemplateVouts)
+        );
+        let payout_spk = [0x51u8; 1];
+        let pre_ok =
+            prepare_job(&pre_segwit, &[0x01], Some(&payout_spk), &[]).expect("miner payout ok");
+        assert_eq!(pre_ok.total_vout_count, 1);
     }
 
     #[test]
@@ -443,6 +460,71 @@ mod end_to_end_proxy_and_server_tests {
         assert_eq!(
             validate_share_protocol(&job, &share, &[0x05], None, &impossible_net),
             Err(ShareValidationError::StaleTarget)
+        );
+    }
+
+    #[test]
+    fn server_empty_coinbase_vouts_validation() {
+        let prev = [0x33u8; 32];
+        let mut pre_segwit = sample_job(&prev, &[]);
+        pre_segwit.template_vout_count = 0;
+        let easy_target = [0xFFu8; 32];
+        let impossible_net = [0x00u8; 32];
+        let mut vbuf = [0u8; MAX_TXOUT_LEN];
+
+        let payout_spk = [0x51u8; 1];
+        let pre_prepared =
+            prepare_job(&pre_segwit, &[0x05], Some(&payout_spk), &[]).expect("pre-segwit job");
+        let paid_share = pre_prepared.build_submit_share(
+            2,
+            1,
+            0,
+            pre_segwit.ntime,
+            0,
+            &[],
+            Some(&payout_spk),
+            &mut vbuf,
+        );
+        assert!(
+            validate_share_protocol(
+                &pre_segwit,
+                &paid_share,
+                &[0x05],
+                Some(&easy_target),
+                &impossible_net
+            )
+            .is_ok()
+        );
+
+        let mut empty_share = paid_share;
+        empty_share.miner_vout_count = 0;
+        empty_share.miner_vouts = &[];
+        assert_eq!(
+            validate_share_protocol(
+                &pre_segwit,
+                &empty_share,
+                &[0x05],
+                Some(&easy_target),
+                &impossible_net
+            ),
+            Err(ShareValidationError::EmptyCoinbaseVouts)
+        );
+        assert_eq!(
+            ShareValidationError::EmptyCoinbaseVouts.reason_code(),
+            "empty-coinbase-vouts"
+        );
+
+        let mut trailing_share = empty_share;
+        trailing_share.miner_vouts = &[0x00];
+        assert_eq!(
+            validate_share_protocol(
+                &pre_segwit,
+                &trailing_share,
+                &[0x05],
+                Some(&easy_target),
+                &impossible_net
+            ),
+            Err(ShareValidationError::MalformedMinerVouts)
         );
     }
 

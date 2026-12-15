@@ -65,6 +65,8 @@ pub enum ShareValidationError {
     ScriptSigBounds,
     /// `miner_vouts` is structurally malformed or inconsistent with `miner_vout_count`.
     MalformedMinerVouts,
+    /// Combined coinbase output count is zero (`template_vout_count + miner_vout_count == 0`).
+    EmptyCoinbaseVouts,
     /// Sum of `miner_vouts` exceeds `MiningJob.unallocated_sats`.
     RewardExceeded,
     /// Miner additions exceed `MiningJob.coinbase_weight_budget`.
@@ -86,6 +88,7 @@ impl ShareValidationError {
             Self::GraffitiBudgetExceeded => "graffiti-budget-exceeded",
             Self::ScriptSigBounds => "scriptsig-bounds",
             Self::MalformedMinerVouts => "malformed-miner-vouts",
+            Self::EmptyCoinbaseVouts => "empty-coinbase-vouts",
             Self::RewardExceeded => "reward-exceeded",
             Self::WeightBudgetExceeded => "weight-budget-exceeded",
             Self::StaleTarget => "stale-target",
@@ -166,15 +169,11 @@ pub fn validate_share_protocol(
         return Err(ShareValidationError::ScriptSigBounds);
     }
 
-    let miner_sats = if share.miner_vout_count == 0 {
-        if !share.miner_vouts.is_empty() {
-            return Err(ShareValidationError::MalformedMinerVouts);
-        }
-        0u64
-    } else {
-        validate_template_vouts(share.miner_vouts, share.miner_vout_count)
-            .ok_or(ShareValidationError::MalformedMinerVouts)?
-    };
+    let miner_sats = validate_template_vouts(share.miner_vouts, share.miner_vout_count)
+        .ok_or(ShareValidationError::MalformedMinerVouts)?;
+    if job.template_vout_count == 0 && share.miner_vout_count == 0 {
+        return Err(ShareValidationError::EmptyCoinbaseVouts);
+    }
     if miner_sats > job.unallocated_sats {
         return Err(ShareValidationError::RewardExceeded);
     }

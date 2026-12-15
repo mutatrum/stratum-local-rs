@@ -384,7 +384,8 @@ pub fn splice_submit_share<'a>(
 /// detection).
 #[must_use]
 pub fn is_looped_job(incoming: &MiningJob<'_>, broadcast: &MiningJob<'_>) -> bool {
-    incoming.prev_hash == broadcast.prev_hash
+    !broadcast.script_sig_head.is_empty()
+        && incoming.prev_hash == broadcast.prev_hash
         && incoming.merkle_path == broadcast.merkle_path
         && incoming.total_sats == broadcast.total_sats
         && incoming.script_sig_tail == broadcast.script_sig_tail

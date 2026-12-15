@@ -181,10 +181,14 @@ pub fn iter_txouts(raw: &[u8], expected_count: u16) -> Option<TxOutIter<'_>> {
 /// serialized `TxOut` records with no trailing bytes, returning the sum of
 /// their `nValue` fields in satoshis.
 ///
+/// Accepts `vout_count == 0` when `template_vouts` is empty (returning `Some(0)`).
 /// Returns `None` on structural mismatch or satoshi overflow.
 #[must_use]
 pub fn validate_template_vouts(template_vouts: &[u8], vout_count: u16) -> Option<u64> {
-    if template_vouts.is_empty() || vout_count == 0 {
+    if vout_count == 0 {
+        return template_vouts.is_empty().then_some(0);
+    }
+    if template_vouts.is_empty() {
         return None;
     }
     let mut offset = 0usize;

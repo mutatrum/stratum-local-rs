@@ -216,7 +216,7 @@ pub struct MiningJob<'a> {
     pub coinbase_sequence: u32,
     /// Coinbase transaction `nLockTime` (LE).
     pub coinbase_lock_time: u32,
-    /// Mandatory BIP 34 block height push (+ upstream/session prefix).
+    /// Leading `scriptSig` bytes (BIP 34 block height push when active, + upstream/session prefix).
     pub script_sig_head: &'a [u8],
     /// Server/node graffiti tag.
     pub template_graffiti: &'a [u8],
@@ -224,7 +224,7 @@ pub struct MiningJob<'a> {
     pub script_sig_tail: &'a [u8],
     /// Number of serialized `TxOut` records in `template_vouts`.
     pub template_vout_count: u16,
-    /// Mandatory consensus outputs serialized verbatim as contiguous `TxOut`s.
+    /// Server-supplied outputs serialized verbatim as contiguous `TxOut`s.
     pub template_vouts: &'a [u8],
     /// Contiguous concatenation of 32-byte Merkle branch hashes in internal `SHA256d` order.
     pub merkle_path: &'a [u8],
@@ -517,11 +517,13 @@ fn decode_mining_job(
     let prev_hash_slice =
         resolve_data(payload, total_words, s.ptr_word + 5).ok_or(DecodeError::InvalidPointer)?;
 
-    // Section 1.1 Segment 0 streaming order: non-empty scriptSig slices MUST
-    // precede templateVouts so constrained clients can stream templateVouts.
-    if (!script_sig_head.is_empty() && head_word > vouts_word)
-        || (!template_graffiti.is_empty() && graffiti_word > vouts_word)
-        || (!script_sig_tail.is_empty() && tail_word > vouts_word)
+    // Section 1.1 Segment 0 streaming order: when templateVouts is non-empty,
+    // non-empty scriptSig slices MUST precede templateVouts so constrained
+    // clients can stream templateVouts.
+    if !template_vouts.is_empty()
+        && ((!script_sig_head.is_empty() && head_word > vouts_word)
+            || (!template_graffiti.is_empty() && graffiti_word > vouts_word)
+            || (!script_sig_tail.is_empty() && tail_word > vouts_word))
     {
         return Err(DecodeError::InvalidField);
     }
@@ -563,11 +565,7 @@ fn decode_mining_job(
 }
 
 fn validate_mining_job(job: &MiningJob<'_>) -> bool {
-    if job.script_sig_head.is_empty()
-        || job.template_vouts.is_empty()
-        || job.template_vout_count == 0
-        || job.tx_count == 0
-    {
+    if job.tx_count == 0 {
         return false;
     }
     if job.unallocated_sats > job.total_sats {

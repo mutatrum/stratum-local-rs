@@ -530,6 +530,75 @@ fn mining_job_and_sender_validation_bounds() {
 }
 
 #[test]
+fn mining_job_empty_head_and_vouts_roundtrip() {
+    let mut job_buf = [0u8; 512];
+    let prev = [0xAA; 32];
+    let base_job = MiningJob {
+        job_id: 1,
+        version_rolling_mask: 0x1FFF_FFE0,
+        coinbase_version: 2,
+        coinbase_sequence: 0xFFFF_FFFF,
+        coinbase_lock_time: 0,
+        script_sig_head: &[0x01, 0x01],
+        template_graffiti: &[],
+        script_sig_tail: &[],
+        template_vout_count: 1,
+        template_vouts: &[0, 0, 0, 0, 0, 0, 0, 0, 1, 0x6a],
+        merkle_path: &[],
+        version: 0x2000_0000,
+        prev_hash: &prev,
+        ntime: 1_700_000_000,
+        nbits: 0x207F_FFFF,
+        height: 1,
+        total_sats: 5_000_000_000,
+        unallocated_sats: 5_000_000_000,
+        tx_count: 1,
+        coinbase_weight_budget: 8000,
+        graffiti_budget: 32,
+        script_sig_len: 0,
+    };
+
+    // Empty scriptSigHead (pre-BIP 34) roundtrips with NULL pointer at word 12.
+    let mut empty_head = base_job;
+    empty_head.script_sig_head = &[];
+    let n = encode_frame(&StratumMessage::MiningJob(empty_head), &mut job_buf)
+        .expect("empty script_sig_head allowed");
+    assert_eq!(&job_buf[12 * 8..13 * 8], &[0u8; 8]);
+    assert_eq!(
+        decode_frame(&job_buf[..n]).expect("decode empty script_sig_head"),
+        StratumMessage::MiningJob(empty_head)
+    );
+
+    // Empty templateVouts with templateVoutCount == 0 (pre-SegWit Open Mode)
+    // roundtrips with NULL pointer at word 15 even when scriptSigTail is set.
+    let mut empty_vouts = base_job;
+    empty_vouts.script_sig_tail = &[0xaa, 0xbb];
+    empty_vouts.template_vout_count = 0;
+    empty_vouts.template_vouts = &[];
+    let n = encode_frame(&StratumMessage::MiningJob(empty_vouts), &mut job_buf)
+        .expect("empty template_vouts allowed");
+    assert_eq!(&job_buf[15 * 8..16 * 8], &[0u8; 8]);
+    assert_eq!(
+        decode_frame(&job_buf[..n]).expect("decode empty template_vouts"),
+        StratumMessage::MiningJob(empty_vouts)
+    );
+
+    // Count/buffer mismatches on templateVouts still rejected.
+    let mut mismatch_zero = base_job;
+    mismatch_zero.template_vout_count = 0;
+    assert_eq!(
+        encode_frame(&StratumMessage::MiningJob(mismatch_zero), &mut job_buf),
+        Err(EncodeError::InvalidField)
+    );
+    let mut mismatch_empty = base_job;
+    mismatch_empty.template_vouts = &[];
+    assert_eq!(
+        encode_frame(&StratumMessage::MiningJob(mismatch_empty), &mut job_buf),
+        Err(EncodeError::InvalidField)
+    );
+}
+
+#[test]
 fn check_target_little_endian_comparison() {
     let mut target = [0u8; 32];
     target[30] = 0x01;
