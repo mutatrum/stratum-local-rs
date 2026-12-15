@@ -32,6 +32,7 @@ const BECH32M_CONST: u32 = 0x2BC8_30A3;
 const BECH32_CHARSET: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 
 /// Why [`decode_script_pubkey`] rejected an address string.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum AddressError {

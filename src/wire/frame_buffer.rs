@@ -10,6 +10,7 @@ use embedded_io_async::Read;
 use crate::wire::messages::parse_frame_len;
 
 /// Errors returned by [`FrameBuffer::read_frame`].
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum FrameError {

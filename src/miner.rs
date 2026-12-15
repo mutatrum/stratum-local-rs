@@ -29,6 +29,7 @@ use crate::wire::{MiningJob, SetTarget, SubmitShare};
 pub const DEFAULT_MAX_IN_FLIGHT_SHARES: usize = 16;
 
 /// Reason [`prepare_job`] rejected an inbound [`MiningJob`].
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum JobPrepError {

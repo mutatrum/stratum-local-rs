@@ -27,6 +27,7 @@ pub const OPEN_MODE_MIN_DOWNSTREAM_EXTRANONCE: usize = 4;
 pub const CLOSED_MODE_MIN_DOWNSTREAM_EXTRANONCE: usize = 1;
 
 /// Reason [`splice_mining_job`] or [`splice_submit_share`] failed.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum SpliceError {

@@ -53,6 +53,7 @@ impl DuplicateShareFilter {
 }
 
 /// Protocol-level reason [`validate_share_protocol`] rejected a [`SubmitShare`].
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShareValidationError {
     /// `miner_extranonce` does not start with the session's `session_extranonce`.
