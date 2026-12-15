@@ -48,7 +48,7 @@ Add the crate to `Cargo.toml` (enabling only the features you need):
 
 ```toml
 [dependencies]
-stratum-local = { version = "0.4", features = ["miner", "address", "embedded-io-async"] }
+stratum-local = { version = "0.5", features = ["miner", "address", "embedded-io-async"] }
 ```
 
 ### Decoding a Frame & Streaming a Candidate Coinbase
