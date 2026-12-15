@@ -13,10 +13,6 @@ pub mod tokio_io;
 pub use capnp::{MAX_FRAME_SIZE, WORD_BYTES};
 #[cfg(feature = "embedded-io-async")]
 pub use frame_buffer::{FrameBuffer, FrameError};
-#[cfg(feature = "tokio")]
-pub use tokio_io::{
-    TokioFrameReader, decode_frame_io, encode_frame_vec, write_frame, write_frame_timeout,
-};
 pub use messages::{
     DISC_MINING_JOB, DISC_REGISTER_REQUEST, DISC_REGISTER_RESPONSE, DISC_SET_TARGET,
     DISC_SHARE_RESPONSE, DISC_SUBMIT_SHARE, DecodeError, EncodeError, MAX_MERKLE_PATH_LEN,
@@ -25,4 +21,8 @@ pub use messages::{
     RegisterRequest, RegisterResponse, RegisterStatus, SetTarget, ShareResponse, ShareStatus,
     StratumMessage, SubmitShare, decode_frame, decode_payload, encode_frame, encode_payload,
     expected_merkle_depth, parse_frame_len,
+};
+#[cfg(feature = "tokio")]
+pub use tokio_io::{
+    TokioFrameReader, decode_frame_io, encode_frame_vec, write_frame, write_frame_timeout,
 };

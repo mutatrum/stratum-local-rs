@@ -180,8 +180,10 @@ pub fn validate_share_protocol(
     }
 
     let delta_cs = vout_compact_size_delta(job.template_vout_count, share.miner_vout_count);
-    let added_bytes =
-        share.miner_extranonce.len() + share.miner_graffiti.len() + share.miner_vouts.len() + delta_cs;
+    let added_bytes = share.miner_extranonce.len()
+        + share.miner_graffiti.len()
+        + share.miner_vouts.len()
+        + delta_cs;
     let added_wu = added_bytes.saturating_mul(WITNESS_SCALE_FACTOR);
     if added_wu > job.coinbase_weight_budget as usize {
         return Err(ShareValidationError::WeightBudgetExceeded);

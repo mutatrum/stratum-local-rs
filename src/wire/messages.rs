@@ -383,25 +383,17 @@ pub fn decode_payload(payload: &[u8]) -> Result<StratumMessage<'_>, DecodeError>
     let disc = read_u16_le(root_data, 0).ok_or(DecodeError::InvalidPointer)?;
 
     match disc {
-        DISC_REGISTER_REQUEST => {
-            decode_register_request(payload, total_words, root.ptr_word)
-                .map(StratumMessage::RegisterRequest)
-        }
-        DISC_REGISTER_RESPONSE => {
-            decode_register_response(payload, total_words, root.ptr_word)
-                .map(StratumMessage::RegisterResponse)
-        }
+        DISC_REGISTER_REQUEST => decode_register_request(payload, total_words, root.ptr_word)
+            .map(StratumMessage::RegisterRequest),
+        DISC_REGISTER_RESPONSE => decode_register_response(payload, total_words, root.ptr_word)
+            .map(StratumMessage::RegisterResponse),
         DISC_MINING_JOB => {
             decode_mining_job(payload, total_words, root.ptr_word).map(StratumMessage::MiningJob)
         }
-        DISC_SUBMIT_SHARE => {
-            decode_submit_share(payload, total_words, root.ptr_word)
-                .map(StratumMessage::SubmitShare)
-        }
-        DISC_SHARE_RESPONSE => {
-            decode_share_response(payload, total_words, root.ptr_word)
-                .map(StratumMessage::ShareResponse)
-        }
+        DISC_SUBMIT_SHARE => decode_submit_share(payload, total_words, root.ptr_word)
+            .map(StratumMessage::SubmitShare),
+        DISC_SHARE_RESPONSE => decode_share_response(payload, total_words, root.ptr_word)
+            .map(StratumMessage::ShareResponse),
         DISC_SET_TARGET => {
             decode_set_target(payload, total_words, root.ptr_word).map(StratumMessage::SetTarget)
         }
@@ -777,7 +769,8 @@ fn encode_register_request_payload(
     write_word(payload, 3, make_struct_pointer(0, 1, 2)).ok_or(EncodeError::BufferTooSmall)?;
     write_word(payload, 4, req.nominal_hash_rate).ok_or(EncodeError::BufferTooSmall)?;
 
-    let next = write_text_blob(payload, 5, 7, req.user_identity).ok_or(EncodeError::BufferTooSmall)?;
+    let next =
+        write_text_blob(payload, 5, 7, req.user_identity).ok_or(EncodeError::BufferTooSmall)?;
     let total_words =
         write_text_blob(payload, 6, next, req.user_agent).ok_or(EncodeError::BufferTooSmall)?;
     finalize_payload(payload, total_words)

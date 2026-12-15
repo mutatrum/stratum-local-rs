@@ -225,7 +225,11 @@ impl Vardiff {
     /// issued prior to it (Section 5).
     ///
     /// Returns `None` if `target_id` is unknown, purged, or evicted.
-    pub fn resolve_target(&mut self, target_id: u8, network_target_le: &[u8; 32]) -> Option<[u8; 32]> {
+    pub fn resolve_target(
+        &mut self,
+        target_id: u8,
+        network_target_le: &[u8; 32],
+    ) -> Option<[u8; 32]> {
         let pos = self
             .retained
             .iter()

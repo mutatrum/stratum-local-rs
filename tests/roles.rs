@@ -87,16 +87,17 @@ fn target_math_and_nbits_conversion() {
 #[cfg(all(feature = "miner", feature = "sha2"))]
 mod miner_tests {
     use super::*;
-    use stratum_local::{
-        InFlightShares, JobPrepError, SetTarget, TargetState, prepare_job,
-    };
+    use stratum_local::{InFlightShares, JobPrepError, SetTarget, TargetState, prepare_job};
 
     #[test]
     fn prepare_job_and_build_submit_share() {
         let prev = [0x11u8; 32];
         let vouts = sample_witness_vout();
         let job = sample_job(&prev, &vouts);
-        let payout_script = [0x00u8, 0x14, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e];
+        let payout_script = [
+            0x00u8, 0x14, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
+            0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
+        ];
 
         let prepared = prepare_job(&job, &[0x01, 0x02], Some(&payout_script), b"forge")
             .expect("valid open-mode job");
@@ -195,7 +196,9 @@ mod miner_tests {
         // Two miner payout outputs summing to unallocated_sats.
         let mut miner_vouts = Vec::new();
         let mut buf = [0u8; MAX_TXOUT_LEN];
-        let spk = [0x00u8, 0x14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+        let spk = [
+            0x00u8, 0x14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+        ];
         let n1 = build_txout(100_000_000, &spk, &mut buf).expect("txout 1");
         miner_vouts.extend_from_slice(&buf[..n1]);
         let n2 = build_txout(job.unallocated_sats - 100_000_000, &spk, &mut buf).expect("txout 2");
@@ -225,9 +228,11 @@ mod miner_tests {
         // Tight coinbase_weight_budget clamps rolling en2 instead of failing or stripping graffiti.
         let mut tight = job;
         // Budget allows en1(4) + en2(2) + graffiti(8) + miner_vouts(62) = 76 bytes = 304 WU.
-        tight.coinbase_weight_budget = u32::try_from((4 + 2 + 8 + miner_vouts.len()) * 4).expect("u32");
-        let clamped = validate_job_additions(&tight, &[1, 2, 3, 4], 4, &miner_vouts, 2, b"/mujina/")
-            .expect("tight weight clamps en2");
+        tight.coinbase_weight_budget =
+            u32::try_from((4 + 2 + 8 + miner_vouts.len()) * 4).expect("u32");
+        let clamped =
+            validate_job_additions(&tight, &[1, 2, 3, 4], 4, &miner_vouts, 2, b"/mujina/")
+                .expect("tight weight clamps en2");
         assert_eq!(clamped.en2_len, 2);
         assert_eq!(clamped.miner_graffiti_len, 8);
 
@@ -282,14 +287,19 @@ mod end_to_end_proxy_and_server_tests {
         )
         .expect("valid splice");
 
-        assert_eq!(downstream_job.unallocated_sats, upstream_job.unallocated_sats - 1_000_000);
+        assert_eq!(
+            downstream_job.unallocated_sats,
+            upstream_job.unallocated_sats - 1_000_000
+        );
         assert_eq!(downstream_job.template_vout_count, 2);
         assert!(is_looped_job(&downstream_job, &upstream_job));
         assert!(!is_looped_job(&upstream_job, &downstream_job));
 
         // Downstream leaf miner prepares the spliced job with its own payout script + graffiti.
         let miner_session_en = &[0x03u8];
-        let miner_script = [0x00u8, 0x14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+        let miner_script = [
+            0x00u8, 0x14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+        ];
         let prepared = prepare_job(
             &downstream_job,
             miner_session_en,
@@ -361,7 +371,9 @@ mod end_to_end_proxy_and_server_tests {
 
         // Quarantined release is held until 120s pass
         alloc.release_with_quarantine_at(l1.slot_id, true, now);
-        let l2 = alloc.allocate_at(now + Duration::from_secs(60)).expect("slot 2");
+        let l2 = alloc
+            .allocate_at(now + Duration::from_secs(60))
+            .expect("slot 2");
         assert_ne!(l2.slot_id, l1.slot_id);
         let l1_after = alloc
             .allocate_at(now + Duration::from_secs(120))
@@ -400,7 +412,10 @@ mod end_to_end_proxy_and_server_tests {
         // Drought step-down after 60s of silence lowers difficulty toward min_difficulty
         vd.set_upstream_ceiling_target(None);
         let before_drought = vd.current_difficulty();
-        assert!(vd.check_drought_at(now + Duration::from_secs(30), &prod_net).is_none());
+        assert!(
+            vd.check_drought_at(now + Duration::from_secs(30), &prod_net)
+                .is_none()
+        );
         let stepped = vd.check_drought_at(now + Duration::from_secs(60), &prod_net);
         assert!(stepped.is_some());
         assert!(vd.current_difficulty() < before_drought);
@@ -453,11 +468,27 @@ mod end_to_end_proxy_and_server_tests {
         let h_100 = target_from_difficulty(100.0, &DIFF1_TARGET_LE);
         let h_250 = target_from_difficulty(250.0, &DIFF1_TARGET_LE);
 
-        assert!(proxy_vd.record_share_with_hash_at(t0 + Duration::from_secs(10), &h_250, &net_target).is_none());
-        assert!(proxy_vd.record_share_with_hash_at(t0 + Duration::from_secs(20), &h_100, &net_target).is_none());
-        assert!(proxy_vd.record_share_with_hash_at(t0 + Duration::from_secs(30), &h_250, &net_target).is_none());
-        let retarget = proxy_vd.record_share_with_hash_at(t0 + Duration::from_secs(40), &h_250, &net_target);
-        assert!(retarget.is_some(), "intermediary should ramp to Pareto floor");
+        assert!(
+            proxy_vd
+                .record_share_with_hash_at(t0 + Duration::from_secs(10), &h_250, &net_target)
+                .is_none()
+        );
+        assert!(
+            proxy_vd
+                .record_share_with_hash_at(t0 + Duration::from_secs(20), &h_100, &net_target)
+                .is_none()
+        );
+        assert!(
+            proxy_vd
+                .record_share_with_hash_at(t0 + Duration::from_secs(30), &h_250, &net_target)
+                .is_none()
+        );
+        let retarget =
+            proxy_vd.record_share_with_hash_at(t0 + Duration::from_secs(40), &h_250, &net_target);
+        assert!(
+            retarget.is_some(),
+            "intermediary should ramp to Pareto floor"
+        );
         // ((4 - 1) / 4) * min(H_i) = 0.75 * 100.0 = 75.0
         assert!(
             (proxy_vd.current_difficulty() - 75.0).abs() < 0.5,
@@ -472,7 +503,11 @@ mod end_to_end_proxy_and_server_tests {
         for i in 1..=4u64 {
             assert!(
                 direct_vd
-                    .record_share_with_hash_at(t0 + Duration::from_secs(10 * i), &h_100, &net_target)
+                    .record_share_with_hash_at(
+                        t0 + Duration::from_secs(10 * i),
+                        &h_100,
+                        &net_target
+                    )
                     .is_none(),
                 "direct miner must not trigger Pareto floor jump on lucky streak"
             );
@@ -532,14 +567,20 @@ mod tokio_tests {
         let mut reader = TokioFrameReader::new(MAX_FRAME_SIZE);
 
         // Write 3 bytes of the 8-byte header, then cancel mid-header via select!.
-        client.write_all(&wire[..3]).await.expect("write hdr part 1");
+        client
+            .write_all(&wire[..3])
+            .await
+            .expect("write hdr part 1");
         tokio::select! {
             _ = reader.read_frame(&mut server) => panic!("should not complete with 3 bytes"),
             () = tokio::time::sleep(std::time::Duration::from_millis(15)) => {}
         }
 
         // Write rest of header + 8 bytes of body, then cancel mid-body.
-        client.write_all(&wire[3..16]).await.expect("write hdr+body part");
+        client
+            .write_all(&wire[3..16])
+            .await
+            .expect("write hdr+body part");
         tokio::select! {
             _ = reader.read_frame(&mut server) => panic!("should not complete with 16 bytes"),
             () = tokio::time::sleep(std::time::Duration::from_millis(15)) => {}

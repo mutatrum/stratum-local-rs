@@ -64,12 +64,6 @@ pub const REGTEST_MAGIC: u32 = 0xDAB5_BFFA;
 
 #[cfg(feature = "address")]
 pub use crate::address::{AddressError, decode_script_pubkey};
-#[cfg(feature = "digest")]
-pub use crate::coinbase::{
-    MerkleResult, compute_merkle_root_with, double_sha256_with, header_hash_with,
-};
-#[cfg(feature = "sha2")]
-pub use crate::coinbase::{compute_merkle_root, double_sha256, header_hash};
 pub use crate::coinbase::{
     CoinbaseParts, MAX_COINBASE_WEIGHT_NEED, MAX_MINER_EXTRANONCE_LEN, MAX_SCRIPT_PUBKEY_LEN,
     MAX_SCRIPTSIG_LEN, MAX_TXOUT_LEN, MIN_SCRIPTSIG_LEN, TxOutIter, WITNESS_RESERVED_WEIGHT,
@@ -77,15 +71,21 @@ pub use crate::coinbase::{
     compact_size_len, iter_txouts, parse_txout, read_compact_size, stream_legacy_coinbase,
     validate_template_vouts, vout_compact_size_delta, write_compact_size,
 };
+#[cfg(feature = "digest")]
+pub use crate::coinbase::{
+    MerkleResult, compute_merkle_root_with, double_sha256_with, header_hash_with,
+};
+#[cfg(feature = "sha2")]
+pub use crate::coinbase::{compute_merkle_root, double_sha256, header_hash};
+#[cfg(all(feature = "miner", feature = "sha2"))]
+pub use crate::miner::prepare_job;
+#[cfg(all(feature = "miner", feature = "digest"))]
+pub use crate::miner::prepare_job_with;
 #[cfg(feature = "miner")]
 pub use crate::miner::{
     DEFAULT_MAX_IN_FLIGHT_SHARES, InFlightShares, JobPrepError, PreparedJob, TargetState,
     ValidatedJobAdditions, build_miner_extranonce, validate_job_additions,
 };
-#[cfg(all(feature = "miner", feature = "digest"))]
-pub use crate::miner::prepare_job_with;
-#[cfg(all(feature = "miner", feature = "sha2"))]
-pub use crate::miner::prepare_job;
 pub use crate::prefix_slicer::{
     MAX_PREFIX_LEN, MAX_SLOT_ID, TIER0_LIMIT, TIER1_LIMIT, TIER2_LIMIT, decode_slot, encode_slot,
     is_valid_prefix, prefix_len, slot_encoded_len,
@@ -104,18 +104,18 @@ pub use crate::target::{
     DIFF1_TARGET_LE, cmp_u256_le, difficulty_from_target, max_target_le, min_target_le,
     nbits_to_target_le, target_from_difficulty,
 };
+pub use crate::wire::{
+    DISC_MINING_JOB, DISC_REGISTER_REQUEST, DISC_REGISTER_RESPONSE, DISC_SET_TARGET,
+    DISC_SHARE_RESPONSE, DISC_SUBMIT_SHARE, DecodeError, EncodeError, MAX_FRAME_SIZE,
+    MAX_MERKLE_PATH_LEN, MAX_MINER_GRAFFITI_LEN, MAX_REASON_LEN, MAX_SERVER_AGENT_LEN,
+    MAX_SERVER_IDENTITY_LEN, MAX_SESSION_EXTRANONCE_LEN, MAX_USER_AGENT_LEN, MAX_USER_IDENTITY_LEN,
+    MiningJob, RegisterRequest, RegisterResponse, RegisterStatus, SetTarget, ShareResponse,
+    ShareStatus, StratumMessage, SubmitShare, WORD_BYTES, decode_frame, decode_payload,
+    encode_frame, encode_payload, expected_merkle_depth, parse_frame_len,
+};
 #[cfg(feature = "embedded-io-async")]
 pub use crate::wire::{FrameBuffer, FrameError};
 #[cfg(feature = "tokio")]
 pub use crate::wire::{
     TokioFrameReader, decode_frame_io, encode_frame_vec, write_frame, write_frame_timeout,
-};
-pub use crate::wire::{
-    DISC_MINING_JOB, DISC_REGISTER_REQUEST, DISC_REGISTER_RESPONSE, DISC_SET_TARGET,
-    DISC_SHARE_RESPONSE, DISC_SUBMIT_SHARE, DecodeError, EncodeError, MAX_FRAME_SIZE,
-    MAX_MERKLE_PATH_LEN, MAX_MINER_GRAFFITI_LEN, MAX_REASON_LEN, MAX_SERVER_AGENT_LEN,
-    MAX_SERVER_IDENTITY_LEN, MAX_SESSION_EXTRANONCE_LEN, MAX_USER_AGENT_LEN,
-    MAX_USER_IDENTITY_LEN, MiningJob, RegisterRequest, RegisterResponse, RegisterStatus, SetTarget,
-    ShareResponse, ShareStatus, StratumMessage, SubmitShare, WORD_BYTES, decode_frame,
-    decode_payload, encode_frame, encode_payload, expected_merkle_depth, parse_frame_len,
 };

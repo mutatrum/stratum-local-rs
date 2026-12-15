@@ -103,9 +103,8 @@ pub fn decode_slot(bytes: &[u8]) -> Option<u32> {
             if bytes.len() < 3 {
                 return None;
             }
-            let s = (u32::from(lead & 0x1F) << 16)
-                | (u32::from(bytes[1]) << 8)
-                | u32::from(bytes[2]);
+            let s =
+                (u32::from(lead & 0x1F) << 16) | (u32::from(bytes[1]) << 8) | u32::from(bytes[2]);
             Some(TIER1_LIMIT + s)
         }
         4 => {

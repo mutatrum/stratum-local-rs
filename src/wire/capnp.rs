@@ -38,7 +38,10 @@ pub(crate) struct StructRef {
 #[must_use]
 pub(crate) fn read_word(buf: &[u8], word_idx: usize) -> Option<u64> {
     let start = word_idx.checked_mul(WORD_BYTES)?;
-    let bytes: [u8; 8] = buf.get(start..start.checked_add(WORD_BYTES)?)?.try_into().ok()?;
+    let bytes: [u8; 8] = buf
+        .get(start..start.checked_add(WORD_BYTES)?)?
+        .try_into()
+        .ok()?;
     Some(u64::from_le_bytes(bytes))
 }
 
@@ -203,16 +206,9 @@ pub(crate) fn resolve_text(
 
 /// Encode a Cap'n Proto struct pointer.
 #[must_use]
-pub(crate) const fn make_struct_pointer(
-    offset_words: i32,
-    data_words: u16,
-    ptr_words: u16,
-) -> u64 {
+pub(crate) const fn make_struct_pointer(offset_words: i32, data_words: u16, ptr_words: u16) -> u64 {
     let off = (offset_words.cast_unsigned() & 0x3FFF_FFFF) as u64;
-    PTR_KIND_STRUCT
-        | (off << 2)
-        | ((data_words as u64) << 32)
-        | ((ptr_words as u64) << 48)
+    PTR_KIND_STRUCT | (off << 2) | ((data_words as u64) << 32) | ((ptr_words as u64) << 48)
 }
 
 /// Encode a Cap'n Proto 1-byte list pointer (`Data` or `Text`).

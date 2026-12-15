@@ -217,7 +217,9 @@ pub fn build_txout(sats: u64, script_pubkey: &[u8], out: &mut [u8]) -> Option<us
     }
     let mut cs_buf = [0u8; 9];
     let cs_len = write_compact_size(script_pubkey.len() as u64, &mut cs_buf);
-    let total_len = 8usize.checked_add(cs_len)?.checked_add(script_pubkey.len())?;
+    let total_len = 8usize
+        .checked_add(cs_len)?
+        .checked_add(script_pubkey.len())?;
     let dest = out.get_mut(..total_len)?;
     dest[0..8].copy_from_slice(&sats.to_le_bytes());
     dest[8..8 + cs_len].copy_from_slice(&cs_buf[..cs_len]);
@@ -306,7 +308,8 @@ impl CoinbaseParts<'_> {
             .checked_add(self.template_graffiti.len())?
             .checked_add(self.miner_graffiti.len())?
             .checked_add(self.script_sig_tail.len())?;
-        let total_vout_count = u64::from(self.miner_vout_count) + u64::from(self.template_vout_count);
+        let total_vout_count =
+            u64::from(self.miner_vout_count) + u64::from(self.template_vout_count);
 
         FIXED_OVERHEAD
             .checked_add(compact_size_len(ss_len as u64))?

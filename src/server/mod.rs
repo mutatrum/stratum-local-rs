@@ -19,9 +19,7 @@ pub mod extranonce;
 pub mod validation;
 pub mod vardiff;
 
-pub use crate::server::extranonce::{
-    ExtranonceAllocator, ExtranonceLease, QUARANTINE_DURATION,
-};
+pub use crate::server::extranonce::{ExtranonceAllocator, ExtranonceLease, QUARANTINE_DURATION};
 pub use crate::server::validation::{
     DuplicateShareFilter, ShareValidationError, ValidatedShare, validate_share_protocol,
 };

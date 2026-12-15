@@ -179,8 +179,8 @@ impl PreparedJob {
         payout_script: Option<&[u8]>,
         vout_buf: &'a mut [u8; MAX_TXOUT_LEN],
     ) -> SubmitShare<'a> {
-        let full_version =
-            (self.version & !self.version_rolling_mask) | (version_bits & self.version_rolling_mask);
+        let full_version = (self.version & !self.version_rolling_mask)
+            | (version_bits & self.version_rolling_mask);
 
         let graffiti_len = usize::from(self.miner_graffiti_len).min(graffiti.len());
         let miner_graffiti = &graffiti[..graffiti_len];
@@ -482,7 +482,8 @@ pub fn prepare_job_with<D: Digest<OutputSize = U32>>(
 ) -> Result<PreparedJob, JobPrepError> {
     let mut miner_vout_buf = [0u8; MAX_TXOUT_LEN];
     let miner_vout_len = if job.unallocated_sats > 0 {
-        payout_script.and_then(|script| build_txout(job.unallocated_sats, script, &mut miner_vout_buf))
+        payout_script
+            .and_then(|script| build_txout(job.unallocated_sats, script, &mut miner_vout_buf))
     } else {
         None
     };

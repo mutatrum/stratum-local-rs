@@ -15,10 +15,7 @@ use stratum_local::{
 };
 
 fn hex_decode(hex: &str) -> Vec<u8> {
-    let clean: Vec<u8> = hex
-        .bytes()
-        .filter(|b| !b.is_ascii_whitespace())
-        .collect();
+    let clean: Vec<u8> = hex.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
     assert!(clean.len().is_multiple_of(2), "odd hex length");
     clean
         .chunks_exact(2)
@@ -196,9 +193,8 @@ fn tv4_submit_share_server_managed_roundtrip() {
 #[test]
 fn tv5_submit_share_miner_managed_roundtrip() {
     let expected = hex_decode(TV5_SUBMIT_SHARE_MINER_MANAGED);
-    let miner_vouts = hex_decode(
-        "a04f9b15000000001976a914111111111111111111111111111111111111111188ac",
-    );
+    let miner_vouts =
+        hex_decode("a04f9b15000000001976a914111111111111111111111111111111111111111188ac");
     let share = SubmitShare {
         share_id: 84,
         target_id: 1,
@@ -331,7 +327,10 @@ fn wire_encode_error_and_edge_cases() {
         target_id: 1,
     });
     let mut tiny = [0u8; 16];
-    assert_eq!(encode_frame(&st, &mut tiny), Err(EncodeError::BufferTooSmall));
+    assert_eq!(
+        encode_frame(&st, &mut tiny),
+        Err(EncodeError::BufferTooSmall)
+    );
 
     // InvalidField checks on encode.
     let bad_resp = StratumMessage::RegisterResponse(RegisterResponse {
@@ -815,9 +814,8 @@ fn vector_8_2_merkle_and_pow_hash() {
     let StratumMessage::MiningJob(job) = decode_frame(&raw).expect("TV3 decodes") else {
         panic!("expected MiningJob");
     };
-    let miner_vouts = hex_decode(
-        "a04f9b15000000001976a914111111111111111111111111111111111111111188ac",
-    );
+    let miner_vouts =
+        hex_decode("a04f9b15000000001976a914111111111111111111111111111111111111111188ac");
 
     let result = compute_merkle_root(&CoinbaseParts {
         coinbase_version: job.coinbase_version,
@@ -1050,10 +1048,7 @@ mod frame_buffer_tests {
             struct YieldOnce(bool);
             impl core::future::Future for YieldOnce {
                 type Output = ();
-                fn poll(
-                    mut self: core::pin::Pin<&mut Self>,
-                    _cx: &mut Context<'_>,
-                ) -> Poll<()> {
+                fn poll(mut self: core::pin::Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<()> {
                     if self.0 {
                         self.0 = false;
                         Poll::Pending

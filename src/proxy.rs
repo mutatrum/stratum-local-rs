@@ -211,7 +211,8 @@ pub fn splice_mining_job<'a>(
         {
             return Err(SpliceError::ScriptSigHeadroomExceeded);
         }
-        let max_ss_headroom = MAX_SCRIPTSIG_LEN - static_ss_len - OPEN_MODE_MIN_DOWNSTREAM_EXTRANONCE;
+        let max_ss_headroom =
+            MAX_SCRIPTSIG_LEN - static_ss_len - OPEN_MODE_MIN_DOWNSTREAM_EXTRANONCE;
         let remaining_budget = usize::from(upstream.graffiti_budget) - params.mid_graffiti.len();
         let clamped = remaining_budget.min(max_ss_headroom);
         u8::try_from(clamped).unwrap_or(u8::MAX)
@@ -236,7 +237,9 @@ pub fn splice_mining_job<'a>(
         .ok_or(SpliceError::WeightBudgetExceeded)?;
 
     // Assemble spliced slices into caller buffers.
-    let head_dest = head_buf.get_mut(..head_len).ok_or(SpliceError::BufferTooSmall)?;
+    let head_dest = head_buf
+        .get_mut(..head_len)
+        .ok_or(SpliceError::BufferTooSmall)?;
     head_dest[..upstream.script_sig_head.len()].copy_from_slice(upstream.script_sig_head);
     head_dest[upstream.script_sig_head.len()..].copy_from_slice(params.upstream_extranonce);
 
@@ -353,7 +356,9 @@ pub fn splice_submit_share<'a>(
         .checked_mul(WITNESS_SCALE_FACTOR)
         .and_then(|v| u32::try_from(v).ok())
         .ok_or(SpliceError::WeightNeedOverflow)?;
-    let base_need = downstream.coinbase_weight_need.max(max_reported_weight_need);
+    let base_need = downstream
+        .coinbase_weight_need
+        .max(max_reported_weight_need);
     let coinbase_weight_need = base_need
         .checked_add(mid_vouts_wu)
         .filter(|&w| w <= MAX_COINBASE_WEIGHT_NEED)
@@ -383,5 +388,7 @@ pub fn is_looped_job(incoming: &MiningJob<'_>, broadcast: &MiningJob<'_>) -> boo
         && incoming.merkle_path == broadcast.merkle_path
         && incoming.total_sats == broadcast.total_sats
         && incoming.script_sig_tail == broadcast.script_sig_tail
-        && incoming.script_sig_head.starts_with(broadcast.script_sig_head)
+        && incoming
+            .script_sig_head
+            .starts_with(broadcast.script_sig_head)
 }
