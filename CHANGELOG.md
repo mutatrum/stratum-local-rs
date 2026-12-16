@@ -5,6 +5,14 @@ All notable changes to `stratum-local` (the Rust crate) are documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-17
+
+### Added
+
+- `stream_coinbase_prefix` and `stream_coinbase_suffix` (`coinbase`, re-exported at crate root): zero-allocation `#![no_std]` streaming of the legacy coinbase halves before and after `miner_extranonce` for template-splitting miners and `(coinbase1, coinbase2)` inspection. `stream_legacy_coinbase` now composes them directly.
+- `CoinbaseParts::from_job`: `const fn` constructor from a decoded `MiningJob` plus miner-supplied extranonce, graffiti, and payout outputs.
+- `network_name(magic: u32) -> &'static str`: maps `networkMagic` constants to human-readable network names (`"mainnet"`, `"testnet4"`, `"testnet5"`, `"signet"`, `"regtest"`, or `"unknown"`).
+
 ## [0.5.0] - 2026-12-16
 
 Implements Stratum Local spec v0.4.0 (policy cleanup, `mutatrum/stratum-local#18`).
@@ -47,6 +55,7 @@ Initial crates.io release implementing Stratum Local spec v0.3.0.
 - Miner job preparation and share tracking (`miner`), Section 6.2 intermediary splicing and loop detection (`proxy`), and server session helpers (`ExtranonceAllocator`, `Vardiff` with observed-floor Pareto ramp and silence drought lifeline, `DuplicateShareFilter`, `validate_share_protocol`).
 - Cancellation-safe `FrameBuffer<N>` (`embedded-io-async`), async `tokio` framing helpers (`tokio`), and optional `defmt::Format` derives (`defmt`).
 
+[0.5.1]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.5.0...v0.5.1
 [0.5.0]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://git.mutatrum.com/mutatrum/stratum-local-rs/releases/tag/v0.3.0
