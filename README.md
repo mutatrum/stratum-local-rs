@@ -61,21 +61,7 @@ use stratum_local::{
 
 fn handle_frame(frame: &[u8], session_extranonce: &[u8], target: &[u8; 32]) {
     if let Ok(StratumMessage::MiningJob(job)) = decode_frame(frame) {
-        let parts = CoinbaseParts {
-            coinbase_version: job.coinbase_version,
-            coinbase_sequence: job.coinbase_sequence,
-            coinbase_lock_time: job.coinbase_lock_time,
-            script_sig_head: job.script_sig_head,
-            miner_extranonce: session_extranonce,
-            template_graffiti: job.template_graffiti,
-            miner_graffiti: &[],
-            script_sig_tail: job.script_sig_tail,
-            miner_vout_count: 0,
-            miner_vouts: &[],
-            template_vout_count: job.template_vout_count,
-            template_vouts: job.template_vouts,
-            merkle_path: job.merkle_path,
-        };
+        let parts = CoinbaseParts::from_job(&job, session_extranonce, &[], 0, &[]);
 
         let merkle = compute_merkle_root(&parts);
         let _weight_need = coinbase_weight_need(merkle.legacy_tx_len);

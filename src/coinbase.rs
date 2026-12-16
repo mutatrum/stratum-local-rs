@@ -284,7 +284,37 @@ pub struct CoinbaseParts<'a> {
     pub merkle_path: &'a [u8],
 }
 
-impl CoinbaseParts<'_> {
+impl<'a> CoinbaseParts<'a> {
+    /// Construct [`CoinbaseParts`] from a decoded [`crate::MiningJob`] and the
+    /// miner-supplied extranonce, graffiti, and payout outputs.
+    ///
+    /// For template-splitting miners using [`stream_coinbase_prefix`] and
+    /// [`stream_coinbase_suffix`], `miner_extranonce` may be `&[]`.
+    #[must_use]
+    pub const fn from_job(
+        job: &crate::wire::MiningJob<'a>,
+        miner_extranonce: &'a [u8],
+        miner_graffiti: &'a [u8],
+        miner_vout_count: u16,
+        miner_vouts: &'a [u8],
+    ) -> Self {
+        Self {
+            coinbase_version: job.coinbase_version,
+            coinbase_sequence: job.coinbase_sequence,
+            coinbase_lock_time: job.coinbase_lock_time,
+            script_sig_head: job.script_sig_head,
+            miner_extranonce,
+            template_graffiti: job.template_graffiti,
+            miner_graffiti,
+            script_sig_tail: job.script_sig_tail,
+            miner_vout_count,
+            miner_vouts,
+            template_vout_count: job.template_vout_count,
+            template_vouts: job.template_vouts,
+            merkle_path: job.merkle_path,
+        }
+    }
+
     /// Total byte length of the assembled coinbase `scriptSig`.
     #[must_use]
     pub const fn script_sig_len(&self) -> usize {
@@ -648,5 +678,51 @@ mod tests {
         });
         assert_eq!(ret_prefix + en.len() + ret_suffix, pos);
         assert_eq!(&assembled[..pos], &expected[..expected_len]);
+    }
+
+    #[test]
+    fn from_job_copies_all_template_fields() {
+        let prev = [0x11u8; 32];
+        let vouts = [0xBBu8; 22];
+        let merkle = [0xCCu8; 32];
+        let job = crate::wire::MiningJob {
+            job_id: 42,
+            version_rolling_mask: 0x1FFF_E000,
+            coinbase_version: 2,
+            coinbase_sequence: 0xFFFF_FFFE,
+            coinbase_lock_time: 123,
+            script_sig_head: &[0x03, 0x01, 0x02, 0x03],
+            template_graffiti: b"/pool/",
+            script_sig_tail: &[0x99],
+            template_vout_count: 1,
+            template_vouts: &vouts,
+            merkle_path: &merkle,
+            version: 0x2000_0000,
+            prev_hash: &prev,
+            ntime: 1_700_000_000,
+            nbits: 0x1d00_ffff,
+            height: 900_000,
+            total_sats: 312_500_000,
+            unallocated_sats: 312_500_000,
+            tx_count: 2,
+            coinbase_weight_budget: 8_000,
+            graffiti_budget: 16,
+            script_sig_len: 0,
+        };
+        let miner_vouts = [0xAAu8; 34];
+        let parts = CoinbaseParts::from_job(&job, &[1, 2, 3, 4], b"/rig/", 1, &miner_vouts);
+        assert_eq!(parts.coinbase_version, 2);
+        assert_eq!(parts.coinbase_sequence, 0xFFFF_FFFE);
+        assert_eq!(parts.coinbase_lock_time, 123);
+        assert_eq!(parts.script_sig_head, job.script_sig_head);
+        assert_eq!(parts.miner_extranonce, &[1, 2, 3, 4]);
+        assert_eq!(parts.template_graffiti, b"/pool/");
+        assert_eq!(parts.miner_graffiti, b"/rig/");
+        assert_eq!(parts.script_sig_tail, &[0x99]);
+        assert_eq!(parts.miner_vout_count, 1);
+        assert_eq!(parts.miner_vouts, &miner_vouts);
+        assert_eq!(parts.template_vout_count, 1);
+        assert_eq!(parts.template_vouts, &vouts);
+        assert_eq!(parts.merkle_path, &merkle);
     }
 }

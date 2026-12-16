@@ -62,6 +62,19 @@ pub const SIGNET_MAGIC: u32 = 0x40CF_030A;
 /// Bitcoin regtest P2P message start (wire `FA BF B5 DA`, LE `u32`).
 pub const REGTEST_MAGIC: u32 = 0xDAB5_BFFA;
 
+/// Human-readable Bitcoin network name for a P2P `networkMagic` value.
+#[must_use]
+pub const fn network_name(magic: u32) -> &'static str {
+    match magic {
+        MAINNET_MAGIC => "mainnet",
+        TESTNET4_MAGIC => "testnet4",
+        TESTNET5_MAGIC => "testnet5",
+        SIGNET_MAGIC => "signet",
+        REGTEST_MAGIC => "regtest",
+        _ => "unknown",
+    }
+}
+
 #[cfg(feature = "address")]
 pub use crate::address::{AddressError, decode_script_pubkey};
 pub use crate::coinbase::{
@@ -120,3 +133,18 @@ pub use crate::wire::{FrameBuffer, FrameError};
 pub use crate::wire::{
     TokioFrameReader, decode_frame_io, encode_frame_vec, write_frame, write_frame_timeout,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_name_matches_known_magics() {
+        assert_eq!(network_name(MAINNET_MAGIC), "mainnet");
+        assert_eq!(network_name(TESTNET4_MAGIC), "testnet4");
+        assert_eq!(network_name(TESTNET5_MAGIC), "testnet5");
+        assert_eq!(network_name(SIGNET_MAGIC), "signet");
+        assert_eq!(network_name(REGTEST_MAGIC), "regtest");
+        assert_eq!(network_name(0x1234_5678), "unknown");
+    }
+}
