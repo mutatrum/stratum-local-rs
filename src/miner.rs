@@ -6,6 +6,15 @@
 //! Covers candidate `MiningJob` validation and preparation, Open/Closed Mode
 //! `minerExtranonce` construction, `SubmitShare` assembly with `targetId` and
 //! BIP 320 `version` blending, and fixed-capacity in-flight `shareId` tracking.
+//!
+//! Two miner architectures are supported directly:
+//! - **Per-roll miners**: call [`prepare_job`] or [`prepare_job_with`] on each
+//!   `extranonce2` roll to compute a ready-to-hash `merkle_root` in one
+//!   streaming pass without storing serialized coinbase buffers.
+//! - **Template-splitting miners**: call [`validate_job_additions`] once per
+//!   `MiningJob`, then [`crate::coinbase::stream_coinbase_prefix`] and
+//!   [`crate::coinbase::stream_coinbase_suffix`] to feed a shared SV1/SV2-style
+//!   job dispatcher that rolls `extranonce2` between prefix and suffix.
 
 use core::fmt;
 

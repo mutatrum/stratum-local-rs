@@ -331,28 +331,41 @@ impl CoinbaseParts<'_> {
     }
 }
 
-/// Stream the exact candidate legacy coinbase transaction bytes into `sink`
-/// without materializing the transaction in a buffer, returning the total
-/// serialized byte length (`legacy_tx_len`).
+/// Stream the candidate legacy coinbase bytes preceding `miner_extranonce`
+/// into `sink`:
+/// `nVersion(4) || vin_count(1) || null_prevout(36) || CompactSize(scriptSig_len) || script_sig_head`.
 ///
-/// `sink` may feed a software SHA-256 hasher, a hardware SHA-256 peripheral,
-/// or a caller-provided byte buffer.
-pub fn stream_legacy_coinbase<F: FnMut(&[u8])>(parts: &CoinbaseParts<'_>, mut sink: F) -> usize {
+/// Use this together with [`stream_coinbase_suffix`] when your miner's shared
+/// job dispatcher (SV1/SV2-style `ExtendedJob` / `MerkleRootTemplate`) rolls
+/// `extranonce2` between a pre-split `coinbase_prefix` and `coinbase_suffix`,
+/// or when inspecting a coinbase as `(coinbase1, coinbase2)`. When
+/// `miner_extranonce` is already concrete (per-roll miners, server/proxy share
+/// validation), use [`stream_legacy_coinbase`] instead.
+///
+/// `extranonce_len` is the total byte length of `miner_extranonce`
+/// (`session_extranonce || en2`) that the caller will insert between prefix and
+/// suffix. `parts.miner_extranonce` is not read by this function, so callers
+/// may leave it empty (`&[]`).
+///
+/// Returns the exact number of prefix bytes streamed.
+pub fn stream_coinbase_prefix<F: FnMut(&[u8])>(
+    parts: &CoinbaseParts<'_>,
+    extranonce_len: usize,
+    mut sink: F,
+) -> usize {
     let script_sig_len = parts.script_sig_head.len()
-        + parts.miner_extranonce.len()
+        + extranonce_len
         + parts.template_graffiti.len()
         + parts.miner_graffiti.len()
         + parts.script_sig_tail.len();
 
-    let total_vout_count = u64::from(parts.miner_vout_count) + u64::from(parts.template_vout_count);
-
     let mut cs_buf = [0u8; 9];
-    let mut legacy_tx_len = 0usize;
+    let mut len = 0usize;
 
     let mut feed = |bytes: &[u8]| {
         if !bytes.is_empty() {
             sink(bytes);
-            legacy_tx_len += bytes.len();
+            len += bytes.len();
         }
     };
 
@@ -362,11 +375,37 @@ pub fn stream_legacy_coinbase<F: FnMut(&[u8])>(parts: &CoinbaseParts<'_>, mut si
     feed(&[0x00; 32]);
     feed(&0xFFFF_FFFFu32.to_le_bytes());
 
-    // CompactSize(scriptSig length) + 5-part scriptSig.
+    // CompactSize(scriptSig length) + script_sig_head.
     let ss_cs_len = write_compact_size(script_sig_len as u64, &mut cs_buf);
     feed(&cs_buf[..ss_cs_len]);
     feed(parts.script_sig_head);
-    feed(parts.miner_extranonce);
+
+    len
+}
+
+/// Stream the candidate legacy coinbase bytes following `miner_extranonce`
+/// into `sink`:
+/// `template_graffiti || miner_graffiti || script_sig_tail || nSequence(4) || CompactSize(vout_count) || miner_vouts || template_vouts || nLockTime(4)`.
+///
+/// Companion to [`stream_coinbase_prefix`] for template-splitting miners and
+/// `(coinbase1, coinbase2)` inspection. For full-coinbase hashing with a
+/// concrete `miner_extranonce`, use [`stream_legacy_coinbase`].
+///
+/// Returns the exact number of suffix bytes streamed.
+pub fn stream_coinbase_suffix<F: FnMut(&[u8])>(parts: &CoinbaseParts<'_>, mut sink: F) -> usize {
+    let total_vout_count = u64::from(parts.miner_vout_count) + u64::from(parts.template_vout_count);
+
+    let mut cs_buf = [0u8; 9];
+    let mut len = 0usize;
+
+    let mut feed = |bytes: &[u8]| {
+        if !bytes.is_empty() {
+            sink(bytes);
+            len += bytes.len();
+        }
+    };
+
+    // Remaining scriptSig parts after miner_extranonce.
     feed(parts.template_graffiti);
     feed(parts.miner_graffiti);
     feed(parts.script_sig_tail);
@@ -383,6 +422,27 @@ pub fn stream_legacy_coinbase<F: FnMut(&[u8])>(parts: &CoinbaseParts<'_>, mut si
     // nLockTime (4B LE).
     feed(&parts.coinbase_lock_time.to_le_bytes());
 
+    len
+}
+
+/// Stream the exact candidate legacy coinbase transaction bytes into `sink`
+/// without materializing the transaction in a buffer, returning the total
+/// serialized byte length (`legacy_tx_len`).
+///
+/// Use this when `parts.miner_extranonce` is already fixed (e.g. per-roll
+/// hashing via `compute_merkle_root*` or server/proxy share validation). For
+/// template-splitting miners that roll `extranonce2` between a stored prefix
+/// and suffix, use [`stream_coinbase_prefix`] and [`stream_coinbase_suffix`].
+///
+/// `sink` may feed a software SHA-256 hasher, a hardware SHA-256 peripheral,
+/// or a caller-provided byte buffer.
+pub fn stream_legacy_coinbase<F: FnMut(&[u8])>(parts: &CoinbaseParts<'_>, mut sink: F) -> usize {
+    let mut legacy_tx_len = stream_coinbase_prefix(parts, parts.miner_extranonce.len(), &mut sink);
+    if !parts.miner_extranonce.is_empty() {
+        sink(parts.miner_extranonce);
+        legacy_tx_len += parts.miner_extranonce.len();
+    }
+    legacy_tx_len += stream_coinbase_suffix(parts, &mut sink);
     legacy_tx_len
 }
 
@@ -537,5 +597,56 @@ mod tests {
             assert_eq!(parts.legacy_tx_len(), Some(streamed_len));
             assert_eq!(parts.weight_need(), coinbase_weight_need(streamed_len));
         }
+    }
+
+    #[test]
+    fn prefix_and_suffix_concat_matches_stream_legacy_coinbase() {
+        let miner_vouts = [0xAAu8; 34];
+        let template_vouts = [0xBBu8; 47];
+        let en = [1u8, 2, 3, 4, 5, 6, 7, 8];
+
+        let full_parts = CoinbaseParts {
+            coinbase_version: 2,
+            coinbase_sequence: 0xFFFF_FFFF,
+            coinbase_lock_time: 0,
+            script_sig_head: &[0x03, 0x20, 0xa1, 0x07],
+            miner_extranonce: &en,
+            template_graffiti: b"/pool/",
+            miner_graffiti: b"/miner/",
+            script_sig_tail: &[0x00],
+            miner_vout_count: 1,
+            miner_vouts: &miner_vouts,
+            template_vout_count: 253,
+            template_vouts: &template_vouts,
+            merkle_path: &[],
+        };
+        let split_parts = CoinbaseParts {
+            miner_extranonce: &[],
+            ..full_parts
+        };
+
+        let mut expected = [0u8; 256];
+        let mut expected_len = 0usize;
+        let ret_full = stream_legacy_coinbase(&full_parts, |b| {
+            expected[expected_len..expected_len + b.len()].copy_from_slice(b);
+            expected_len += b.len();
+        });
+        assert_eq!(ret_full, expected_len);
+
+        let mut assembled = [0u8; 256];
+        let mut pos = 0usize;
+        let ret_prefix = stream_coinbase_prefix(&split_parts, en.len(), |b| {
+            assembled[pos..pos + b.len()].copy_from_slice(b);
+            pos += b.len();
+        });
+        assert_eq!(ret_prefix, pos);
+        assembled[pos..pos + en.len()].copy_from_slice(&en);
+        pos += en.len();
+        let ret_suffix = stream_coinbase_suffix(&split_parts, |b| {
+            assembled[pos..pos + b.len()].copy_from_slice(b);
+            pos += b.len();
+        });
+        assert_eq!(ret_prefix + en.len() + ret_suffix, pos);
+        assert_eq!(&assembled[..pos], &expected[..expected_len]);
     }
 }

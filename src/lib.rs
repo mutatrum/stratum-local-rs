@@ -68,8 +68,9 @@ pub use crate::coinbase::{
     CoinbaseParts, MAX_COINBASE_WEIGHT_NEED, MAX_MINER_EXTRANONCE_LEN, MAX_SCRIPT_PUBKEY_LEN,
     MAX_SCRIPTSIG_LEN, MAX_TXOUT_LEN, MIN_SCRIPTSIG_LEN, TxOutIter, WITNESS_RESERVED_WEIGHT,
     WITNESS_SCALE_FACTOR, build_block_header, build_txout, check_target, coinbase_weight_need,
-    compact_size_len, iter_txouts, parse_txout, read_compact_size, stream_legacy_coinbase,
-    validate_template_vouts, vout_compact_size_delta, write_compact_size,
+    compact_size_len, iter_txouts, parse_txout, read_compact_size, stream_coinbase_prefix,
+    stream_coinbase_suffix, stream_legacy_coinbase, validate_template_vouts,
+    vout_compact_size_delta, write_compact_size,
 };
 #[cfg(feature = "digest")]
 pub use crate::coinbase::{
