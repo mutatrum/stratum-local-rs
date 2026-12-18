@@ -596,6 +596,61 @@ mod end_to_end_proxy_and_server_tests {
         }
         assert!((direct_vd.current_difficulty() - initial_diff).abs() < f64::EPSILON);
     }
+
+    #[test]
+    fn vardiff_out_of_order_timestamp_does_not_regress_activity() {
+        use std::time::{Duration, Instant};
+        use stratum_local::target::DIFF1_TARGET_LE;
+
+        let net_target = [0x00u8; 32];
+        let cfg = VardiffConfig {
+            min_difficulty: 1.0,
+            start_difficulty: 16.0,
+            target_interval: Duration::from_secs(10),
+            drought_interval: Duration::from_secs(60),
+            pow_limit_le: DIFF1_TARGET_LE,
+            ..VardiffConfig::default()
+        };
+        let t0 = Instant::now();
+        let mut vd = Vardiff::new_at(cfg, 0, t0);
+
+        // Normal share at t0 + 50s advances last_activity to t0 + 50s.
+        let _ = vd.record_share_with_hash_at(
+            t0 + Duration::from_secs(50),
+            &DIFF1_TARGET_LE,
+            &net_target,
+        );
+        // Late out-of-order share timestamped at t0 + 5s must not pull last_activity backward.
+        let _ = vd.record_share_with_hash_at(
+            t0 + Duration::from_secs(5),
+            &DIFF1_TARGET_LE,
+            &net_target,
+        );
+        // At t0 + 80s (30s since t0 + 50s, < 60s drought), drought must NOT trigger.
+        assert!(
+            vd.check_drought_at(t0 + Duration::from_secs(80), &net_target)
+                .is_none()
+        );
+        // At t0 + 110s (60s since t0 + 50s), drought triggers normally.
+        assert!(
+            vd.check_drought_at(t0 + Duration::from_secs(110), &net_target)
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn max_graffiti_budget_computes_scriptsig_headroom() {
+        use stratum_local::max_graffiti_budget;
+
+        // 4B BIP34 + 3B sigop shield = 7B head, 18B template graffiti, 0B tail
+        // => 100 - 7 - 16 - 18 = 59 bytes.
+        assert_eq!(max_graffiti_budget(7, 18, 0), 59);
+        // Exact 100-byte fit leaves 0 bytes.
+        assert_eq!(max_graffiti_budget(9, 75, 0), 0);
+        // Overflow saturates to 0.
+        assert_eq!(max_graffiti_budget(9, 90, 10), 0);
+        assert_eq!(max_graffiti_budget(usize::MAX, 1, 1), 0);
+    }
 }
 
 #[cfg(feature = "tokio")]

@@ -14,7 +14,7 @@ use core::fmt;
 
 use crate::coinbase::{
     MAX_COINBASE_WEIGHT_NEED, MAX_MINER_EXTRANONCE_LEN, MAX_SCRIPTSIG_LEN, WITNESS_SCALE_FACTOR,
-    validate_template_vouts, vout_compact_size_delta,
+    max_graffiti_budget, validate_template_vouts, vout_compact_size_delta,
 };
 use crate::wire::{MAX_MINER_GRAFFITI_LEN, MiningJob, SubmitShare};
 
@@ -213,10 +213,11 @@ pub fn splice_mining_job<'a>(
             return Err(SpliceError::ScriptSigHeadroomExceeded);
         }
         let max_ss_headroom =
-            MAX_SCRIPTSIG_LEN - static_ss_len - OPEN_MODE_MIN_DOWNSTREAM_EXTRANONCE;
-        let remaining_budget = usize::from(upstream.graffiti_budget) - params.mid_graffiti.len();
-        let clamped = remaining_budget.min(max_ss_headroom);
-        u8::try_from(clamped).unwrap_or(u8::MAX)
+            max_graffiti_budget(head_len, tgraf_len, upstream.script_sig_tail.len());
+        let remaining_budget = upstream
+            .graffiti_budget
+            .saturating_sub(u8::try_from(params.mid_graffiti.len()).unwrap_or(u8::MAX));
+        remaining_budget.min(max_ss_headroom)
     };
 
     // Deduct weight budget: 4 * (len(E_up) + len(G_mid) + len(V_mid) + compactSizeDelta).

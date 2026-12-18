@@ -38,6 +38,29 @@ pub const MAX_MINER_EXTRANONCE_LEN: usize = 16;
 /// Maximum `SubmitShare.coinbaseWeightNeed` (Appendix B.1).
 pub const MAX_COINBASE_WEIGHT_NEED: u32 = 4_000_000;
 
+/// Compute the maximum `MiningJob.graffitiBudget` (Section 4.1) that fits
+/// within the 100-byte coinbase `scriptSig` ceiling alongside static
+/// `scriptSigHead`, `templateGraffiti`, `scriptSigTail`, and worst-case
+/// `MAX_MINER_EXTRANONCE_LEN` (16 bytes).
+#[must_use]
+#[allow(clippy::cast_possible_truncation)] // remaining <= MAX_SCRIPTSIG_LEN (100) <= u8::MAX
+pub const fn max_graffiti_budget(
+    script_sig_head_len: usize,
+    template_graffiti_len: usize,
+    script_sig_tail_len: usize,
+) -> u8 {
+    let fixed = script_sig_head_len
+        .saturating_add(MAX_MINER_EXTRANONCE_LEN)
+        .saturating_add(template_graffiti_len)
+        .saturating_add(script_sig_tail_len);
+    let remaining = MAX_SCRIPTSIG_LEN.saturating_sub(fixed);
+    if remaining > u8::MAX as usize {
+        u8::MAX
+    } else {
+        remaining as u8
+    }
+}
+
 /// Byte length of a Bitcoin `CompactSize` integer.
 #[must_use]
 pub const fn compact_size_len(value: u64) -> usize {

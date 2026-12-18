@@ -287,7 +287,7 @@ impl Vardiff {
         actual_hash_diff: Option<f64>,
         network_target_le: &[u8; 32],
     ) -> Option<(u8, [u8; 32])> {
-        self.last_activity = now;
+        self.last_activity = self.last_activity.max(now);
         self.shares_in_window = self.shares_in_window.saturating_add(1);
         if let Some(d) = actual_hash_diff
             && (self.window_min_hash_diff <= 0.0 || d < self.window_min_hash_diff)
@@ -337,7 +337,7 @@ impl Vardiff {
             new_diff = observed_floor;
         }
         if !new_diff.is_finite() || (new_diff - self.current_difficulty).abs() < f64::EPSILON {
-            self.window_start = now;
+            self.window_start = self.window_start.max(now);
             self.shares_in_window = 0;
             self.window_min_hash_diff = 0.0;
             return None;
@@ -345,7 +345,7 @@ impl Vardiff {
 
         let old_effective = self.effective_target(network_target_le);
         self.current_difficulty = new_diff;
-        self.window_start = now;
+        self.window_start = self.window_start.max(now);
         self.shares_in_window = 0;
         self.window_min_hash_diff = 0.0;
         let new_effective = self.effective_target(network_target_le);
@@ -384,7 +384,7 @@ impl Vardiff {
         let new_diff = (self.current_difficulty * factor).max(self.min_difficulty);
 
         self.window_start = now;
-        self.last_activity = now;
+        self.last_activity = self.last_activity.max(now);
         self.shares_in_window = 0;
         self.window_min_hash_diff = 0.0;
 
