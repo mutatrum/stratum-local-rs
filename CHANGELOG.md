@@ -5,6 +5,17 @@ All notable changes to `stratum-local` (the Rust crate) are documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-20
+
+### Added
+
+- `max_graffiti_budget(script_sig_head_len, template_graffiti_len, script_sig_tail_len) -> u8` (`coinbase`, re-exported at crate root): `#![no_std]` `const fn` computing the maximum safe `MiningJob.graffiti_budget` headroom under the 100-byte BIP 34 `scriptSig` ceiling while reserving `MAX_EXTRANONCE_LEN` (16 bytes) for extranonce.
+
+### Fixed
+
+- **Proxy headroom reservation (`proxy::transform_job`)**: switched `effective_budget` calculation to `max_graffiti_budget`, reserving the full 16-byte `MAX_EXTRANONCE_LEN` ceiling per Spec Section 4.1 instead of only 4 bytes.
+- **Monotonic vardiff timestamps (`server::Vardiff`)**: clamped `last_activity` and `window_start` with `.max(now)` so a stale/non-monotonic timestamp passed into `record_share` cannot move state backward.
+
 ## [0.5.1] - 2026-12-17
 
 ### Added
