@@ -66,6 +66,7 @@ Initial crates.io release implementing Stratum Local spec v0.3.0.
 - Miner job preparation and share tracking (`miner`), Section 6.2 intermediary splicing and loop detection (`proxy`), and server session helpers (`ExtranonceAllocator`, `Vardiff` with observed-floor Pareto ramp and silence drought lifeline, `DuplicateShareFilter`, `validate_share_protocol`).
 - Cancellation-safe `FrameBuffer<N>` (`embedded-io-async`), async `tokio` framing helpers (`tokio`), and optional `defmt::Format` derives (`defmt`).
 
+[0.5.2]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.5.1...v0.5.2
 [0.5.1]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.5.0...v0.5.1
 [0.5.0]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://git.mutatrum.com/mutatrum/stratum-local-rs/compare/v0.3.0...v0.4.0
